@@ -250,7 +250,8 @@ export default function DocsPage() {
               <Code>bank_account</Code>).
             </li>
             <li>
-              <Code>GET /api/ramp/v1/orders/&#123;id&#125;</Code>: the order and its status.
+              <Code>GET /api/ramp/v1/orders/&#123;id&#125;</Code>: the order and its status;{' '}
+              <Code>GET /api/ramp/v1/orders?idempotency_key=...</Code> finds the order a lost POST created.
             </li>
           </ul>
           <p>

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateClient, rampErrorResponse, readJson } from '@/lib/ramp/http';
-import { createOrder } from '@/lib/ramp/orders';
+import { createOrder, findOrderByKey } from '@/lib/ramp/orders';
 import { serializeOrder } from '@/lib/ramp/serialize';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +21,18 @@ export async function POST(request: Request) {
       idempotency_key: body.idempotency_key,
     });
     return NextResponse.json(serializeOrder(order), { status: created ? 201 : 200 });
+  } catch (err) {
+    return rampErrorResponse(err);
+  }
+}
+
+/** The order this client created under `idempotency_key`, for a client that lost the answer to its POST. */
+export async function GET(request: Request) {
+  const client = authenticateClient(request);
+  if (client instanceof NextResponse) return client;
+  try {
+    const key = new URL(request.url).searchParams.get('idempotency_key') ?? '';
+    return NextResponse.json(serializeOrder(await findOrderByKey(client, key)));
   } catch (err) {
     return rampErrorResponse(err);
   }

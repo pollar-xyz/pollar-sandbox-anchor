@@ -318,6 +318,14 @@ export async function createOrder(client: string, input: CreateOrderInput): Prom
   }
 }
 
+export async function findOrderByKey(client: string, key: string): Promise<RampOrder> {
+  const order = key
+    ? await db().rampOrder.findUnique({ where: { client_idempotency_key: { client, idempotency_key: key } } })
+    : null;
+  if (!order) throw new RampError('not_found', 'No order with that idempotency_key');
+  return order;
+}
+
 export async function getOrder(id: string, client?: string): Promise<RampOrder> {
   const order = /^[0-9a-f-]{36}$/i.test(id) ? await db().rampOrder.findUnique({ where: { id } }) : null;
   if (!order || (client && order.client !== client)) throw new RampError('not_found', `Order ${id} not found`);
