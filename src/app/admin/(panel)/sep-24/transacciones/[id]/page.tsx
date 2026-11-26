@@ -5,10 +5,10 @@ import { safeRead } from '@/lib/admin/action-result';
 import { requireAdmin } from '@/lib/admin/session';
 import { db } from '@/lib/db';
 import { TERMINAL_STATUSES } from '@/lib/sep24/transitions';
-import { ActionForm } from '../../../_components/action-form';
-import { Badge, Card, ErrorBox, Field, formatDate, inputClass, PageHeader, statusTone } from '../../../_components/ui';
-import { forceStatusAction, markDepositReceivedAction } from '../../actions';
-import { SEP24_STATUSES } from '../../statuses';
+import { ActionForm } from '@/app/admin/_components/action-form';
+import { Badge, Card, ErrorBox, Field, formatDate, inputClass, PageHeader, statusTone } from '@/app/admin/_components/ui';
+import { forceStatusAction, markDepositReceivedAction } from '@/app/admin/(panel)/actions';
+import { SEP24_STATUSES } from '@/app/admin/(panel)/statuses';
 
 function display(value: unknown): string {
   if (value === null || value === undefined || value === '') return '-';
@@ -27,7 +27,7 @@ export default async function TransactionDetailPage({ params }: { params: Promis
 
   return (
     <>
-      <Link href="/admin/transacciones" className="text-brand text-sm hover:underline">
+      <Link href="/admin/sep-24/transacciones" className="text-brand text-sm hover:underline">
         Volver a transacciones
       </Link>
       {!result.ok || !result.data ? (

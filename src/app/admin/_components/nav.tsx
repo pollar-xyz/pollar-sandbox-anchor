@@ -3,32 +3,48 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-const LINKS = [
-  { href: '/admin', label: 'Estado' },
-  { href: '/admin/liquidez', label: 'Liquidez' },
-  { href: '/admin/solana', label: 'Solana devnet' },
-  { href: '/admin/transacciones', label: 'Transacciones' },
-  { href: '/admin/configuracion', label: 'Configuración' },
+const SECTIONS = [
+  {
+    title: 'SEP-24 (Stellar)',
+    links: [
+      { href: '/admin/sep-24', label: 'Estado', exact: true },
+      { href: '/admin/sep-24/liquidez', label: 'Liquidez' },
+      { href: '/admin/sep-24/transacciones', label: 'Transacciones' },
+      { href: '/admin/sep-24/configuracion', label: 'Configuración' },
+    ],
+  },
+  {
+    title: 'Solana devnet',
+    links: [
+      { href: '/admin/solana-devnet', label: 'Wallet y órdenes', exact: true },
+      { href: '/admin/solana-devnet/configuracion', label: 'Configuración' },
+    ],
+  },
 ];
 
 export function AdminNav() {
   const pathname = usePathname();
   return (
-    <nav className="flex gap-1 overflow-x-auto md:flex-col">
-      {LINKS.map(({ href, label }) => {
-        const active = href === '/admin' ? pathname === '/admin' : pathname.startsWith(href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            className={`rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${
-              active ? 'bg-info-bg text-brand' : 'text-ink hover:bg-canvas'
-            }`}
-          >
-            {label}
-          </Link>
-        );
-      })}
+    <nav className="flex gap-4 overflow-x-auto md:flex-col">
+      {SECTIONS.map(({ title, links }) => (
+        <div key={title} className="flex shrink-0 gap-1 md:flex-col">
+          <p className="text-muted hidden px-3 pt-1 text-xs font-semibold tracking-wide uppercase md:block">{title}</p>
+          {links.map(({ href, label, exact }) => {
+            const active = exact ? pathname === href : pathname.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap ${
+                  active ? 'bg-info-bg text-brand' : 'text-ink hover:bg-canvas'
+                }`}
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 }

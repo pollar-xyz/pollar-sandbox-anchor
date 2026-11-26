@@ -6,6 +6,15 @@ const nextConfig: NextConfig = {
   turbopack: { root: import.meta.dirname },
   outputFileTracingRoot: import.meta.dirname,
   serverExternalPackages: ['@stellar/stellar-sdk', 'pg'],
+  async redirects() {
+    // The admin moved under one prefix per product; old bookmarks land on the same page.
+    return [
+      { source: '/admin/liquidez', destination: '/admin/sep-24/liquidez', permanent: false },
+      { source: '/admin/transacciones/:path*', destination: '/admin/sep-24/transacciones/:path*', permanent: false },
+      { source: '/admin/configuracion', destination: '/admin/sep-24/configuracion', permanent: false },
+      { source: '/admin/solana', destination: '/admin/solana-devnet', permanent: false },
+    ];
+  },
   async headers() {
     // SEP-1 requires the TOML to be readable cross-origin; SEP-10/24 clients are browser wallets too.
     const cors = [

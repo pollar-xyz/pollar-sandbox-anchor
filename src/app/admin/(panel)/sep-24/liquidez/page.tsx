@@ -5,15 +5,25 @@ import { FIAT_CODES } from '@/lib/assets';
 import { db } from '@/lib/db';
 import { getLiquidityStatus } from '@/lib/liquidity';
 import { getSettings } from '@/lib/settings';
-import { ActionForm } from '../../_components/action-form';
-import { AssetLabel, Badge, Card, ErrorBox, Field, formatDate, inputClass, PageHeader, PublicKey } from '../../_components/ui';
+import { ActionForm } from '@/app/admin/_components/action-form';
+import {
+  AssetLabel,
+  Badge,
+  Card,
+  ErrorBox,
+  Field,
+  formatDate,
+  inputClass,
+  PageHeader,
+  PublicKey,
+} from '@/app/admin/_components/ui';
 import {
   createLiquidityWalletAction,
   mintAction,
   publishOffersAction,
   retireLiquidityWalletAction,
   sozuClaimAction,
-} from '../actions';
+} from '@/app/admin/(panel)/actions';
 
 export default async function LiquidityPage() {
   await requireAdmin();
@@ -37,7 +47,8 @@ export default async function LiquidityPage() {
               {status.data.usdcBelowThreshold && (
                 <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
                   Por debajo del umbral
-                  {settings.ok ? ` de ${settings.data.usdc_alert_threshold} USDC` : ''}. Cargá USDC desde Sozu.
+                  {settings.ok ? ` de ${settings.data.usdc_alert_threshold} USDC` : ''}. El job pide USDC a Sozu solo cuando se
+                  cumple el cooldown.
                 </p>
               )}
               <p className="text-muted mt-2 text-xs">Generación {status.data.generation}</p>

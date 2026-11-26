@@ -1,11 +1,10 @@
 import { safeRead } from '@/lib/admin/action-result';
-import { requireAdmin } from '@/lib/admin/session';
-import { SETTING_KEYS, settingFields } from '@/lib/admin/settings-form';
+import { settingFields } from '@/lib/admin/settings-form';
 import { db } from '@/lib/db';
 import { getSettings, type SettingKey } from '@/lib/settings';
-import { SettingForm } from '../../_components/setting-form';
-import { Card, ErrorBox, formatDate, PageHeader } from '../../_components/ui';
-import { saveSettingAction } from '../actions';
+import { saveSettingAction } from '@/app/admin/(panel)/actions';
+import { SettingForm } from './setting-form';
+import { Card, ErrorBox, formatDate, PageHeader } from './ui';
 
 const META: Record<SettingKey, { title: string; description: string }> = {
   fees: {
@@ -16,7 +15,10 @@ const META: Record<SettingKey, { title: string; description: string }> = {
     title: 'Tasas y spread',
     description: 'Unidades de cada asset por 1 USDC para las ofertas del DEX. Spread en puntos básicos.',
   },
-  account_limits: { title: 'Límites diarios por cuenta', description: 'Tope por cuenta Stellar y por asset en 24 horas.' },
+  account_limits: {
+    title: 'Límites diarios de depósito por cuenta',
+    description: 'Lo que una cuenta Stellar puede depositar por asset y por día UTC. Los retiros no cuentan.',
+  },
   auto_receive_seconds: {
     title: 'Auto-recepción de depósitos (segundos)',
     description: '0 la desactiva. Si no, el depósito se marca recibido esos segundos después de mostrar el ticket.',
@@ -31,7 +33,8 @@ const META: Record<SettingKey, { title: string; description: string }> = {
   },
   usdc_alert_threshold: {
     title: 'Umbral de alerta de USDC',
-    description: 'Por debajo de este saldo la página de liquidez muestra una alerta.',
+    description:
+      'Por debajo de este saldo la página de liquidez avisa y un job pide 100 USDC a Sozu para la primera wallet de liquidez cada vez que se cumple el cooldown.',
   },
   solana_ramp: {
     title: 'Rampa en Solana devnet',
@@ -45,8 +48,8 @@ const META: Record<SettingKey, { title: string; description: string }> = {
   },
 };
 
-export default async function SettingsPage() {
-  await requireAdmin();
+/** The settings of one part of the sandbox, each in its own form. */
+export async function SettingsPanel({ keys, description }: { keys: SettingKey[]; description: string }) {
   const [settings, rows] = await Promise.all([
     safeRead(getSettings),
     safeRead(() => db().setting.findMany({ select: { key: true, updated_at: true, updated_by: true } })),
@@ -55,12 +58,12 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Configuración" description="Valores editables. Los que no se tocaron usan el default." />
+      <PageHeader title="Configuración" description={description} />
       {!settings.ok ? (
         <ErrorBox error={settings.error} />
       ) : (
         <div className="flex flex-col gap-4">
-          {SETTING_KEYS.map((key) => {
+          {keys.map((key) => {
             const update = updates[key];
             return (
               <Card key={key}>

@@ -5,9 +5,14 @@ import { dec } from '@/lib/ramp/decimal';
 import { getLiquidity } from '@/lib/ramp/orders';
 import { getSettings } from '@/lib/settings';
 import { circleFaucetEnabled, DRIP_COOLDOWN_MS, PUBLIC_FAUCET_URL, SOL_FAUCET_URL } from '@/lib/solana/faucet';
-import { ActionForm } from '../../_components/action-form';
-import { Badge, Card, ErrorBox, Field, formatDate, inputClass, PageHeader, statusTone } from '../../_components/ui';
-import { createSolanaWalletAction, failRampOrderAction, markRampReceivedAction, requestDripAction } from '../actions';
+import { ActionForm } from '@/app/admin/_components/action-form';
+import { Badge, Card, ErrorBox, Field, formatDate, inputClass, PageHeader, statusTone } from '@/app/admin/_components/ui';
+import {
+  createSolanaWalletAction,
+  failRampOrderAction,
+  markRampReceivedAction,
+  requestDripAction,
+} from '@/app/admin/(panel)/actions';
 
 export const dynamic = 'force-dynamic';
 

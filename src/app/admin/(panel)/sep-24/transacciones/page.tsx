@@ -4,7 +4,7 @@ import { safeRead } from '@/lib/admin/action-result';
 import { requireAdmin } from '@/lib/admin/session';
 import { FIAT_CODES } from '@/lib/assets';
 import { db } from '@/lib/db';
-import { ActionForm } from '../../_components/action-form';
+import { ActionForm } from '@/app/admin/_components/action-form';
 import {
   Badge,
   buttonClass,
@@ -15,9 +15,9 @@ import {
   inputClass,
   PageHeader,
   statusTone,
-} from '../../_components/ui';
-import { expireStaleAction } from '../actions';
-import { SEP24_STATUSES } from '../statuses';
+} from '@/app/admin/_components/ui';
+import { expireStaleAction } from '@/app/admin/(panel)/actions';
+import { SEP24_STATUSES } from '@/app/admin/(panel)/statuses';
 
 const PAGE_SIZE = 25;
 
@@ -67,7 +67,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v));
     if (p > 1) qs.set('page', String(p));
     const s = qs.toString();
-    return s ? `/admin/transacciones?${s}` : '/admin/transacciones';
+    return s ? `/admin/sep-24/transacciones?${s}` : '/admin/sep-24/transacciones';
   };
 
   return (
@@ -112,7 +112,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           <button type="submit" className={buttonClass('primary')}>
             Filtrar
           </button>
-          <Link href="/admin/transacciones" className="text-muted text-sm hover:underline">
+          <Link href="/admin/sep-24/transacciones" className="text-muted text-sm hover:underline">
             Limpiar
           </Link>
         </form>
@@ -142,7 +142,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                   {result.data[1].map((tx) => (
                     <tr key={tx.id} className="hover:bg-canvas border-t border-gray-100">
                       <td className="py-2 pr-4 whitespace-nowrap">
-                        <Link href={`/admin/transacciones/${tx.id}`} className="text-brand hover:underline">
+                        <Link href={`/admin/sep-24/transacciones/${tx.id}`} className="text-brand hover:underline">
                           {formatDate(tx.started_at)}
                         </Link>
                       </td>
