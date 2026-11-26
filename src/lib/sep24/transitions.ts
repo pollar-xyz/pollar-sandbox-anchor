@@ -180,7 +180,7 @@ function startOfUtcDay(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
-/** F8: caps what one account can move per asset and UTC day, deposits and withdrawals combined. */
+/** F8: caps what one account can deposit per asset and UTC day. Withdrawals return tokens, so they do not count. */
 async function enforceDailyCap(client: Client, tx: Transaction, code: FiatCode, amount: string, settings: Settings) {
   const cap = settings.account_limits[code].daily;
   const agg = await client.transaction.aggregate({
@@ -188,6 +188,7 @@ async function enforceDailyCap(client: Client, tx: Transaction, code: FiatCode, 
     where: {
       account: tx.account,
       asset_code: code,
+      kind: 'deposit',
       id: { not: tx.id },
       started_at: { gte: startOfUtcDay() },
       status: { notIn: [...FAILURE_STATUSES] },
@@ -445,7 +446,6 @@ export async function submitWithdrawDetails(
     const code = expectState(tx, 'withdrawal', 'incomplete');
     const destination = validateDestination(code, input.destination);
     enforceLimits(settings, code, 'withdraw', value);
-    await enforceDailyCap(client, tx, code, value, settings);
     const quote = quoteFee(settings, code, 'withdraw', value);
     return move(
       client,

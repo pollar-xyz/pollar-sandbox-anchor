@@ -38,13 +38,14 @@ describe('fees', () => {
     expect(checkLimits(TEST_SETTINGS, 'ARS', 'deposit', '11')).toEqual({ ok: true });
   });
 
-  it('ships defaults between 1 and 10 USD per operation at the default rates', () => {
+  it('ships deposits of 1 to 5 USD and withdrawals of 1 to 100 USD at the default rates', () => {
+    const maxUsd = { deposit: 5, withdraw: 100 };
     for (const code of FIAT_CODES) {
       const rate = Number(DEFAULT_SETTINGS.rates[code]);
       for (const op of ['deposit', 'withdraw'] as const) {
         const { min, max } = DEFAULT_SETTINGS.fees[code][op];
         expect(Number(min) / rate).toBeCloseTo(1, 6);
-        expect(Number(max) / rate).toBeCloseTo(10, 6);
+        expect(Number(max) / rate).toBeCloseTo(maxUsd[op], 6);
       }
       expect(Number(DEFAULT_SETTINGS.account_limits[code].daily)).toBeGreaterThanOrEqual(
         Number(DEFAULT_SETTINGS.fees[code].deposit.max),

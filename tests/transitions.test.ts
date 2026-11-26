@@ -261,6 +261,14 @@ describe('deposit', () => {
     expect((await t.submitDepositAmount(second.id, '150')).status).toBe('pending_user_transfer_start');
   });
 
+  it('counts only deposits toward the daily cap', async () => {
+    settings.account_limits.ARS.daily = '300';
+    const withdrawal = await t.createTransaction({ kind: 'withdrawal', assetCode: 'ARS', account: USER });
+    await t.submitWithdrawDetails(withdrawal.id, { amount: '1000', destination: { holder: 'Ana', bankAccount: CBU } });
+    const deposit = await t.createTransaction({ kind: 'deposit', assetCode: 'ARS', account: USER });
+    expect((await t.submitDepositAmount(deposit.id, '250')).status).toBe('pending_user_transfer_start');
+  });
+
   it.each([
     ['66.66', 'refunded'],
     ['13.13', 'error'],

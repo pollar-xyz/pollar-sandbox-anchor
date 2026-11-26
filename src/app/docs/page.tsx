@@ -217,8 +217,8 @@ export default function DocsPage() {
             </tbody>
           </table>
           <p className="text-muted">
-            Live values are always in <Code>/transfer24/info</Code>. A public sandbox also applies a daily cap per account and
-            rate limits per IP.
+            Live values are always in <Code>/transfer24/info</Code>. A public sandbox also applies a daily deposit cap per
+            account (withdrawals do not count) and rate limits per IP.
           </p>
         </Section>
 

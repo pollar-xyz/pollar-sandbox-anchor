@@ -15,7 +15,7 @@ const schemas = {
     XLM: z.string(),
     spread_bps: z.number().int().min(0),
   }),
-  /** Per-account caps for a public sandbox (F8). */
+  /** What one account may deposit per asset and UTC day (F8). Withdrawals take tokens back and do not count. */
   account_limits: z.object({
     ARS: z.object({ daily: z.string() }),
     PEN: z.object({ daily: z.string() }),
@@ -51,23 +51,23 @@ export type SettingKey = keyof Settings;
 
 export const DEFAULT_SETTINGS: Settings = {
   fees: {
-    // 1 to 10 USD per operation at the default rates: the tokens are free, so a larger deposit only buys more of
-    // the anchor's USDC on the DEX.
+    // A deposit mints free tokens that can buy the anchor's USDC on the DEX, so it stops at about 5 USD. A withdrawal
+    // takes tokens back, so it goes up to about 100.
     ARS: {
-      deposit: { min: '1450', max: '14500', fee_fixed: '145', fee_percent: '1' },
-      withdraw: { min: '1450', max: '14500', fee_fixed: '145', fee_percent: '2' },
+      deposit: { min: '1450', max: '7250', fee_fixed: '145', fee_percent: '1' },
+      withdraw: { min: '1450', max: '145000', fee_fixed: '145', fee_percent: '2' },
     },
     PEN: {
-      deposit: { min: '3.7', max: '37', fee_fixed: '0.37', fee_percent: '1' },
-      withdraw: { min: '3.7', max: '37', fee_fixed: '0.37', fee_percent: '2' },
+      deposit: { min: '3.7', max: '18.5', fee_fixed: '0.37', fee_percent: '1' },
+      withdraw: { min: '3.7', max: '370', fee_fixed: '0.37', fee_percent: '2' },
     },
     COP: {
-      deposit: { min: '4000', max: '40000', fee_fixed: '400', fee_percent: '1' },
-      withdraw: { min: '4000', max: '40000', fee_fixed: '400', fee_percent: '2' },
+      deposit: { min: '4000', max: '20000', fee_fixed: '400', fee_percent: '1' },
+      withdraw: { min: '4000', max: '400000', fee_fixed: '400', fee_percent: '2' },
     },
   },
   rates: { ARS: '1450', PEN: '3.7', COP: '4000', XLM: '4', spread_bps: 100 },
-  account_limits: { ARS: { daily: '72500' }, PEN: { daily: '185' }, COP: { daily: '200000' } },
+  account_limits: { ARS: { daily: '29000' }, PEN: { daily: '74' }, COP: { daily: '80000' } },
   auto_receive_seconds: 0,
   expire_minutes: 60,
   usdc_alert_threshold: '200',
