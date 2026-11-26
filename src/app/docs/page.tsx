@@ -269,7 +269,8 @@ export default function DocsPage() {
             too, on the amount the user pays: the fiat cents of an on-ramp and the USDC cents of an off-ramp (for example{' '}
             <Code>5.13</Code> USDC ends in <Code>error</Code>). <Code>too_small</Code>, <Code>too_large</Code> and{' '}
             <Code>no_market</Code> refuse the order when it is created. When the sandbox has no USDC to pay an on-ramp, the
-            order is refused with <Code>no_liquidity</Code>; off-ramps keep working.
+            order is refused with <Code>no_liquidity</Code>; off-ramps keep working. Buys are capped at 5 USDC per order and 20
+            USDC per wallet a day; sales go up to 100 USDC.
           </p>
         </Section>
       </main>

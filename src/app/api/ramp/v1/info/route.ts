@@ -25,8 +25,8 @@ export async function GET(request: Request) {
         rate: ramp.rates[code],
         onramp: ramp.onramp[code],
         offramp: ramp.offramp[code],
-        daily_limit: ramp.daily[code],
       })),
+      daily_onramp_usdc: ramp.daily_onramp_usdc,
       liquidity: { available: liquidity.free, address: liquidity.address },
       expire_minutes: settings.expire_minutes,
     });

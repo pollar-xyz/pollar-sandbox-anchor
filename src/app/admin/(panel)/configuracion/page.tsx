@@ -36,7 +36,7 @@ const META: Record<SettingKey, { title: string; description: string }> = {
   solana_ramp: {
     title: 'Rampa en Solana devnet',
     description:
-      'API REST /api/ramp/v1. Tasas en fiat por USDC; mínimos, máximos y comisión fija en fiat, comisión % sobre el monto en fiat; tope diario en fiat por wallet.',
+      'API REST /api/ramp/v1. Tasas en fiat por USDC; mínimos, máximos y comisión fija en fiat, comisión % sobre el monto en fiat. Tope diario: USDC que una wallet puede comprar por día UTC, sumando todas las monedas (las ventas no cuentan).',
   },
   solana_usdc_alert_threshold: {
     title: 'Umbral de USDC en Solana',

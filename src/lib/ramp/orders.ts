@@ -259,22 +259,25 @@ export async function createOrder(client: string, input: CreateOrderInput): Prom
   try {
     const order = await db().$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CREATE_LOCK})`;
-      const used = await tx.rampOrder.aggregate({
-        _sum: { fiat_amount: true },
-        where: {
-          wallet: wallet.toBase58(),
-          fiat_code: parsed.fiat,
-          created_at: { gte: startOfUtcDay() },
-          status: { notIn: [...FAILED] },
-        },
-      });
-      const cap = dec(settings.solana_ramp.daily[parsed.fiat]);
-      const usedFiat = dec(used._sum.fiat_amount?.toFixed(2) ?? '0');
-      if (usedFiat + dec(q.fiatAmount) > cap) {
-        throw new RampError('daily_limit', `Daily limit of ${fmt(cap, 2)} ${parsed.fiat} for this wallet`, {
-          cap: fmt(cap, 2),
-          used: fmt(usedFiat, 2),
+      if (parsed.direction === 'onramp') {
+        // Across every fiat, so splitting buys between ARS, PEN, COP and USD does not raise the cap.
+        const bought = await tx.rampOrder.aggregate({
+          _sum: { usdc_amount: true },
+          where: {
+            wallet: wallet.toBase58(),
+            direction: 'onramp',
+            created_at: { gte: startOfUtcDay() },
+            status: { notIn: [...FAILED] },
+          },
         });
+        const cap = usdcUnits(settings.solana_ramp.daily_onramp_usdc);
+        const used = usdcUnits(bought._sum.usdc_amount?.toFixed(6) ?? '0');
+        if (used + usdcUnits(q.usdcAmount) > cap) {
+          throw new RampError('daily_limit', `This wallet can buy up to ${fromUsdcUnits(cap)} USDC a day`, {
+            cap: fromUsdcUnits(cap),
+            used: fromUsdcUnits(used),
+          });
+        }
       }
       if (parsed.direction === 'onramp') {
         const free = balance - (await reservedUnits(tx));

@@ -21,19 +21,15 @@ describe('decimal', () => {
 
 describe('quoteRamp', () => {
   it('on-ramp in fiat converts what is left after the fee', () => {
-    // 10 USD: fee 0.10 + 1% = 0.20, 9.80 at 1 USD per USDC.
-    expect(quote('onramp', 'USD', '10', 'fiat')).toMatchObject({
-      fiatAmount: '10.00',
-      usdcAmount: '9.800000',
-      feeFiat: '0.20',
-    });
+    // 5 USD: fee 0.10 + 1% = 0.15, 4.85 at 1 USD per USDC.
+    expect(quote('onramp', 'USD', '5', 'fiat')).toMatchObject({ fiatAmount: '5.00', usdcAmount: '4.850000', feeFiat: '0.15' });
   });
 
   it('on-ramp in crypto keeps the USDC and charges enough fiat for it', () => {
-    const q = quote('onramp', 'USD', '5', 'crypto');
-    expect(q.usdcAmount).toBe('5.000000');
-    expect(dec(q.fiatAmount) - dec(q.feeFiat)).toBeGreaterThanOrEqual(dec('5'));
-    expect(q).toMatchObject({ fiatAmount: '5.16', feeFiat: '0.15' });
+    const q = quote('onramp', 'USD', '4', 'crypto');
+    expect(q.usdcAmount).toBe('4.000000');
+    expect(dec(q.fiatAmount) - dec(q.feeFiat)).toBeGreaterThanOrEqual(dec('4'));
+    expect(q).toMatchObject({ fiatAmount: '4.15', feeFiat: '0.14' });
   });
 
   it('off-ramp in crypto pays the converted amount less the fee', () => {
@@ -58,10 +54,13 @@ describe('quoteRamp', () => {
 
   it('refuses amounts outside the limits', () => {
     expect(() => quote('onramp', 'USD', '0.5', 'fiat')).toThrow(QuoteError);
+    // Buys stop at 5; sales go up to 100.
+    expect(() => quote('onramp', 'USD', '6', 'fiat')).toThrow(QuoteError);
+    expect(quote('offramp', 'USD', '100', 'crypto').usdcAmount).toBe('100.000000');
     try {
-      quote('onramp', 'USD', '11', 'fiat');
+      quote('onramp', 'USD', '6', 'fiat');
     } catch (err) {
-      expect((err as QuoteError).failure).toEqual({ code: 'too_large', min: '1.00', max: '10.00' });
+      expect((err as QuoteError).failure).toEqual({ code: 'too_large', min: '1.00', max: '5.00' });
     }
   });
 });
