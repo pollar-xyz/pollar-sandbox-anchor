@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { FIAT_CODES } from '@/lib/assets';
 import { SiteHeader } from '@/components/anchor/shell';
 import { magicAmounts } from '@/lib/magic';
+import { RAMP_FIATS } from '@/lib/ramp/fiat';
 import { DEFAULT_SETTINGS } from '@/lib/settings';
 
 export const metadata: Metadata = { title: 'Docs - Pollar Sandbox Anchor' };
@@ -43,6 +44,7 @@ export default function DocsPage() {
             ['magic', 'Magic amounts'],
             ['usdc', 'Testnet USDC'],
             ['limits', 'Fees and limits'],
+            ['solana', 'Solana devnet (REST)'],
           ].map(([id, label]) => (
             <a key={id} href={`#${id}`} className="text-brand underline">
               {label}
@@ -217,6 +219,56 @@ export default function DocsPage() {
           <p className="text-muted">
             Live values are always in <Code>/transfer24/info</Code>. A public sandbox also applies a daily cap per account and
             rate limits per IP.
+          </p>
+        </Section>
+
+        <Section id="solana" title="Solana devnet (REST API)">
+          <p>
+            The sandbox also buys and sells Circle&apos;s devnet USDC (<Code>4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU</Code>
+            ) on <strong>Solana devnet</strong>, against{' '}
+            {RAMP_FIATS.map((c, i) => (
+              <span key={c}>
+                {i ? ', ' : ''}
+                <Code>{c}</Code>
+              </span>
+            ))}{' '}
+            by a simulated bank transfer. It is a small REST API, not SEP-24: a Solana wallet has no Stellar account to sign
+            SEP-10 with. Pollar uses it for the ramps of its Test mode apps on Solana. Every call except <Code>/info</Code>{' '}
+            takes <Code>Authorization: Bearer &lt;api key&gt;</Code>; keys are issued by Pollar.
+          </p>
+          <ul className="list-disc space-y-1 pl-6">
+            <li>
+              <Code>GET {HOST}/api/ramp/v1/info</Code>: rates, limits, fees and the USDC available right now.
+            </li>
+            <li>
+              <Code>POST /api/ramp/v1/quotes</Code> with <Code>direction</Code> (<Code>onramp</Code> or <Code>offramp</Code>),{' '}
+              <Code>fiat</Code>, <Code>amount</Code> and <Code>denomination</Code> (<Code>fiat</Code> or <Code>crypto</Code>).
+            </li>
+            <li>
+              <Code>POST /api/ramp/v1/orders</Code>: the same fields plus <Code>wallet</Code> (the Solana address),{' '}
+              <Code>idempotency_key</Code> and, for an off-ramp, <Code>payee</Code> (<Code>holder</Code>,{' '}
+              <Code>bank_account</Code>).
+            </li>
+            <li>
+              <Code>GET /api/ramp/v1/orders/&#123;id&#125;</Code>: the order and its status.
+            </li>
+          </ul>
+          <p>
+            <strong>On-ramp</strong>: <Code>awaiting_transfer</Code> → <Code>received</Code> → <Code>paying</Code> →{' '}
+            <Code>completed</Code>. The order carries a bank ticket and a <Code>link</Code> to a page with a &quot;Simulate
+            transfer&quot; button; the USDC then goes to the wallet, creating its token account if needed.
+          </p>
+          <p>
+            <strong>Off-ramp</strong>: <Code>awaiting_funds</Code> → <Code>funded</Code> → <Code>completed</Code>. Send the
+            exact USDC amount to <Code>deposit.address</Code> with <Code>deposit.memo</Code> as an SPL memo. A payment that
+            arrives after the order ended is sent back.
+          </p>
+          <p>
+            Any open order may end in <Code>error</Code>, <Code>refunded</Code> or <Code>expired</Code>. Magic amounts work here
+            too, on the amount the user pays: the fiat cents of an on-ramp and the USDC cents of an off-ramp (for example{' '}
+            <Code>5.13</Code> USDC ends in <Code>error</Code>). <Code>too_small</Code>, <Code>too_large</Code> and{' '}
+            <Code>no_market</Code> refuse the order when it is created. When the sandbox has no USDC to pay an on-ramp, the
+            order is refused with <Code>no_liquidity</Code>; off-ramps keep working.
           </p>
         </Section>
       </main>

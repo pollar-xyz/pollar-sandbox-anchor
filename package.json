@@ -26,6 +26,8 @@
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
+    "@solana/spl-token": "0.4.15",
+    "@solana/web3.js": "1.98.4",
     "@stellar/stellar-sdk": "^16.0.1",
     "jose": "^6.0.0",
     "next": "16.2.9",

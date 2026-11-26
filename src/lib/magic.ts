@@ -16,8 +16,11 @@ const MAGIC_CENTS: { cents: string; status: MagicStatus; label: string }[] = [
   { cents: '55', status: 'no_market', label: 'no_market' },
 ];
 
+/** Codes magic amounts apply to: the SEP-24 fiat assets, and USD on the Solana ramp. */
+export type MagicCode = FiatCode | 'USD' | 'USDC';
+
 /** A whole amount inside the default limits, to show each magic ending on. */
-const EXAMPLE_BASE: Record<FiatCode, string> = { ARS: '2000', PEN: '5', COP: '5000' };
+const EXAMPLE_BASE: Record<MagicCode, string> = { ARS: '2000', PEN: '5', COP: '5000', USD: '5', USDC: '5' };
 
 export interface MagicAmount {
   cents: string;
@@ -26,7 +29,7 @@ export interface MagicAmount {
   example: string;
 }
 
-export function magicAmounts(code: FiatCode): MagicAmount[] {
+export function magicAmounts(code: MagicCode): MagicAmount[] {
   return MAGIC_CENTS.map(({ cents, status, label }) => ({
     cents,
     status,
@@ -36,7 +39,7 @@ export function magicAmounts(code: FiatCode): MagicAmount[] {
 }
 
 /** The outcome forced by the cents of `amountIn`, or null. Amounts with more than 2 decimals never match. */
-export function magicOutcome(code: FiatCode, amountIn: string): MagicAmount | null {
+export function magicOutcome(code: MagicCode, amountIn: string): MagicAmount | null {
   const fraction = toStroops(amountIn) % 10_000_000n;
   if (fraction % 100_000n !== 0n) return null;
   const cents = (fraction / 100_000n).toString().padStart(2, '0');

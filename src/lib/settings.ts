@@ -28,7 +28,20 @@ const schemas = {
   usdc_alert_threshold: z.string(),
   /** Most USDC one DEX offer may sell. Bounds what the free fiat tokens can take out between republishes. */
   max_usdc_per_offer: z.string(),
+  /** REST ramp on Solana devnet: fiat per USDC, limits and fees in fiat per direction, daily fiat cap per wallet. */
+  solana_ramp: z.object({
+    rates: rampFiats(z.string()),
+    onramp: rampFiats(limits),
+    offramp: rampFiats(limits),
+    daily: rampFiats(z.string()),
+  }),
+  /** Free USDC (balance minus open on-ramps) on the Solana wallet below which the admin warns and the faucet job asks Circle. */
+  solana_usdc_alert_threshold: z.string(),
 };
+
+function rampFiats<T extends z.ZodType>(item: T) {
+  return z.object({ ARS: item, PEN: item, COP: item, USD: item });
+}
 
 export type Settings = { [K in keyof typeof schemas]: z.infer<(typeof schemas)[K]> };
 export type SettingKey = keyof Settings;
@@ -56,6 +69,24 @@ export const DEFAULT_SETTINGS: Settings = {
   expire_minutes: 60,
   usdc_alert_threshold: '200',
   max_usdc_per_offer: '20',
+  solana_ramp: {
+    rates: { ARS: '1450', PEN: '3.7', COP: '4000', USD: '1' },
+    // 1 to 10 USDC per operation, the same bound as the Stellar side: the faucet refills 20 USDC every 2 hours.
+    onramp: {
+      ARS: { min: '1450', max: '14500', fee_fixed: '145', fee_percent: '1' },
+      PEN: { min: '3.7', max: '37', fee_fixed: '0.37', fee_percent: '1' },
+      COP: { min: '4000', max: '40000', fee_fixed: '400', fee_percent: '1' },
+      USD: { min: '1', max: '10', fee_fixed: '0.1', fee_percent: '1' },
+    },
+    offramp: {
+      ARS: { min: '1450', max: '14500', fee_fixed: '145', fee_percent: '2' },
+      PEN: { min: '3.7', max: '37', fee_fixed: '0.37', fee_percent: '2' },
+      COP: { min: '4000', max: '40000', fee_fixed: '400', fee_percent: '2' },
+      USD: { min: '1', max: '10', fee_fixed: '0.1', fee_percent: '2' },
+    },
+    daily: { ARS: '72500', PEN: '185', COP: '200000', USD: '50' },
+  },
+  solana_usdc_alert_threshold: '40',
 };
 
 export async function getSettings(): Promise<Settings> {

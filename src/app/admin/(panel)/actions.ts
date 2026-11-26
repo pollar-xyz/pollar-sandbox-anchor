@@ -14,7 +14,10 @@ import {
   rebootstrap,
   retireLiquidityWallet,
 } from '@/lib/liquidity';
+import { failOrder, markReceived } from '@/lib/ramp/orders';
 import { setSetting } from '@/lib/settings';
+import { createSolanaAccount } from '@/lib/solana';
+import { requestDrip } from '@/lib/solana/faucet';
 import { expireStale, forceStatus, markDepositReceived } from '@/lib/sep24/transitions';
 import { SEP24_STATUSES } from './statuses';
 
@@ -130,5 +133,37 @@ export async function saveSettingAction(_prev: ActionResult | null, formData: Fo
     }
     await setSetting(key, parsed.value, admin.email);
     return 'Guardado.';
+  });
+}
+
+export async function createSolanaWalletAction(_prev: ActionResult | null, _formData: FormData): Promise<ActionResult> {
+  return runAdminAction(async () => {
+    const account = await createSolanaAccount();
+    return `Wallet de Solana creada: ${account.public_key}. Cargale SOL y USDC de devnet.`;
+  });
+}
+
+export async function requestDripAction(_prev: ActionResult | null, _formData: FormData): Promise<ActionResult> {
+  return runAdminAction(async (admin) => {
+    const result = await requestDrip(`admin:${admin.email}`);
+    if (result.ok) return 'Circle aceptó el pedido: el USDC llega en unos segundos.';
+    const next = result.nextAvailableAt ? ` Próximo intento: ${result.nextAvailableAt.toISOString()}` : '';
+    return { ok: false, message: `No se pidió USDC: ${result.reason}.${next}` };
+  });
+}
+
+export async function markRampReceivedAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAdminAction(async (admin) => {
+    const order = await markReceived(text(formData, 'id'), `admin:${admin.email}`);
+    return `Transferencia marcada como recibida. Estado: ${order.status}.`;
+  });
+}
+
+export async function failRampOrderAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAdminAction(async (admin) => {
+    const note = text(formData, 'note');
+    if (!note) return { ok: false, message: 'La nota es obligatoria.' };
+    const order = await failOrder(text(formData, 'id'), note, `admin:${admin.email}`);
+    return `Orden marcada como ${order.status}.`;
   });
 }

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 const LINKS = [
   { href: '/admin', label: 'Estado' },
   { href: '/admin/liquidez', label: 'Liquidez' },
+  { href: '/admin/solana', label: 'Solana devnet' },
   { href: '/admin/transacciones', label: 'Transacciones' },
   { href: '/admin/configuracion', label: 'Configuración' },
 ];

@@ -33,6 +33,16 @@ const META: Record<SettingKey, { title: string; description: string }> = {
     title: 'Umbral de alerta de USDC',
     description: 'Por debajo de este saldo la página de liquidez muestra una alerta.',
   },
+  solana_ramp: {
+    title: 'Rampa en Solana devnet',
+    description:
+      'API REST /api/ramp/v1. Tasas en fiat por USDC; mínimos, máximos y comisión fija en fiat, comisión % sobre el monto en fiat; tope diario en fiat por wallet.',
+  },
+  solana_usdc_alert_threshold: {
+    title: 'Umbral de USDC en Solana',
+    description:
+      'USDC libre (saldo menos on-ramps abiertos) por debajo del cual la página de Solana avisa y, con CIRCLE_API_KEY, se pide un drip a Circle.',
+  },
 };
 
 export default async function SettingsPage() {

@@ -4,5 +4,9 @@ allowBuilds:
   prisma: true
   sharp: true
   unrs-resolver: true
+  # Optional native speedups of the Solana client; the pure JS fallbacks are enough here.
+  bigint-buffer: false
+  bufferutil: false
+  utf-8-validate: false
 overrides:
   '@types/node': 24.13.2

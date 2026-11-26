@@ -69,16 +69,22 @@ export function parseSettingForm<K extends SettingKey>(key: K, read: (name: stri
     return Object.fromEntries(Object.entries(template as Record<string, unknown>).map(([k, v]) => [k, build(v, [...path, k])]));
   };
   const value = build(DEFAULT_SETTINGS[key], [key]);
-  if (key === 'fees') checkFeeRanges(value as Settings['fees'], errors);
+  if (key === 'fees') checkFeeRanges(value as Settings['fees'], 'fees', errors);
+  if (key === 'solana_ramp') {
+    const ramp = value as Settings['solana_ramp'];
+    checkFeeRanges({ onramp: ramp.onramp, offramp: ramp.offramp }, 'solana_ramp', errors);
+  }
   if (key === 'expire_minutes' && value === 0) errors.expire_minutes = 'Debe ser al menos 1';
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: value as Settings[K] };
 }
 
-function checkFeeRanges(fees: Settings['fees'], errors: Record<string, string>): void {
-  for (const [asset, ops] of Object.entries(fees)) {
-    for (const [op, l] of Object.entries(ops)) {
-      const name = `fees.${asset}.${op}.max`;
-      if (!errors[name] && !errors[`fees.${asset}.${op}.min`] && Number(l.min) > Number(l.max)) {
+type Limits = { min: string; max: string };
+
+function checkFeeRanges(groups: Record<string, Record<string, Limits>>, prefix: string, errors: Record<string, string>): void {
+  for (const [group, entries] of Object.entries(groups)) {
+    for (const [entry, l] of Object.entries(entries)) {
+      const name = `${prefix}.${group}.${entry}.max`;
+      if (!errors[name] && !errors[`${prefix}.${group}.${entry}.min`] && Number(l.min) > Number(l.max)) {
         errors[name] = 'El máximo debe ser mayor o igual al mínimo';
       }
     }

@@ -1,4 +1,5 @@
 import { env } from '../env';
+import { runSolanaJobs } from './solana';
 import { startSweeper } from './sweeper';
 import { runWithdrawWatcher } from './watcher';
 
@@ -19,7 +20,8 @@ export function startBackgroundJobs(): void {
   startSweeper();
   if (config.WATCHER_ENABLED === 'true') {
     void runWithdrawWatcher();
+    void runSolanaJobs();
   } else {
-    console.info('[jobs] WATCHER_ENABLED is false, withdraw watcher not started');
+    console.info('[jobs] WATCHER_ENABLED is false, withdraw watcher and Solana jobs not started');
   }
 }

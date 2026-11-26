@@ -19,14 +19,14 @@ enum AccountRole {
 /// Every keypair the anchor controls. A testnet reset wipes them on-chain, so a re-bootstrap
 /// retires the current generation (active = false) and creates a new one.
 model AnchorAccount {
-  id          String      @id @default(uuid())
-  role        AccountRole
-  public_key  String      @unique
-  secret_enc  String
-  label       String?
-  generation  Int
-  active      Boolean     @default(true)
-  created_at  DateTime    @default(now())
+  id         String      @id @default(uuid())
+  role       AccountRole
+  public_key String      @unique
+  secret_enc String
+  label      String?
+  generation Int
+  active     Boolean     @default(true)
+  created_at DateTime    @default(now())
 
   sozu_claims SozuClaim[]
 
@@ -133,4 +133,95 @@ model StreamCursor {
   key        String   @id
   cursor     String
   updated_at DateTime @updatedAt
+}
+
+/// The anchor's wallet on Solana devnet: pays on-ramps in USDC and receives off-ramps. Devnet does not reset with
+/// Stellar testnet, so a Stellar re-bootstrap leaves it alone.
+model SolanaAccount {
+  id         String   @id @default(uuid())
+  public_key String   @unique
+  /// The 64-byte secret key, base64, encrypted with SECRETS_ENCRYPTION_KEY.
+  secret_enc String
+  active     Boolean  @default(true)
+  created_at DateTime @default(now())
+
+  faucet_drips FaucetDrip[]
+}
+
+enum RampDirection {
+  onramp
+  offramp
+}
+
+/// An order of the REST ramp API (/api/ramp/v1), settled in USDC on Solana devnet.
+///
+/// On-ramp:  awaiting_transfer -> received -> paying -> completed
+/// Off-ramp: awaiting_funds -> funded -> completed
+/// Any open order may end in error / refunded / expired.
+model RampOrder {
+  id                  String        @id @default(uuid())
+  /// Name of the API key that created it.
+  client              String
+  idempotency_key     String
+  direction           RampDirection
+  status              String
+  fiat_code           String
+  fiat_amount         Decimal       @db.Decimal(20, 2)
+  usdc_amount         Decimal       @db.Decimal(20, 6)
+  fee_fiat            Decimal       @db.Decimal(20, 2)
+  /// Fiat units per USDC the order was priced at.
+  rate                Decimal       @db.Decimal(20, 7)
+  /// The user's Solana wallet: where an on-ramp pays and where an off-ramp's USDC must come from.
+  wallet              String
+  /// Bank account an off-ramp pays out to.
+  payee               Json?
+  /// Off-ramp: the owner address the user pays, and the memo that ties the payment to this order.
+  deposit_address     String?
+  memo                String?       @unique
+  /// On-ramp: the delivery. Off-ramp: the user's payment.
+  tx_signature        String?       @unique
+  /// An on-ramp payment sent but not confirmed yet, with the last block height it can land at.
+  pending_signature   String?
+  pending_valid_until BigInt?
+  refund_signature    String?
+  forced_outcome      String?
+  message             String?
+  expires_at          DateTime?
+  completed_at        DateTime?
+  created_at          DateTime      @default(now())
+  updated_at          DateTime      @updatedAt
+
+  events RampOrderEvent[]
+
+  @@unique([client, idempotency_key])
+  @@index([status])
+  @@index([wallet, created_at])
+}
+
+/// Audit trail of every status change of a RampOrder.
+model RampOrderEvent {
+  id          String    @id @default(uuid())
+  order_id    String
+  order       RampOrder @relation(fields: [order_id], references: [id], onDelete: Cascade)
+  from_status String?
+  to_status   String
+  actor       String
+  note        String?
+  created_at  DateTime  @default(now())
+
+  @@index([order_id, created_at])
+}
+
+/// USDC requests to Circle's faucet for the Solana wallet.
+model FaucetDrip {
+  id         String        @id @default(uuid())
+  account_id String
+  account    SolanaAccount @relation(fields: [account_id], references: [id])
+  /// requested | failed
+  status     String
+  actor      String
+  error      String?
+  created_at DateTime      @default(now())
+
+  @@index([account_id, created_at])
 }

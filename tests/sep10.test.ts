@@ -28,6 +28,10 @@ vi.stubEnv('FRIENDBOT_URL', 'https://friendbot.stellar.org');
 vi.stubEnv('SOZU_FAUCET_URL', 'https://faucet.example.org');
 vi.stubEnv('USDC_ISSUER', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
 vi.stubEnv('WATCHER_ENABLED', 'false');
+vi.stubEnv('SOLANA_RPC_URL', 'https://api.devnet.solana.com');
+vi.stubEnv('SOLANA_USDC_MINT', '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU');
+vi.stubEnv('RAMP_API_KEYS', `pollar=${'k'.repeat(40)}`);
+vi.stubEnv('CIRCLE_API_KEY', '');
 
 const { buildChallenge, requireSep10, Sep10Error, signSep10Jwt, verifyChallenge, verifySep10Jwt } = await import('@/lib/sep10');
 const { NETWORK_PASSPHRASE } = await import('@/lib/stellar');
