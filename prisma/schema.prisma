@@ -214,14 +214,16 @@ model RampOrderEvent {
 
 /// USDC requests to Circle's faucet for the Solana wallet.
 model FaucetDrip {
-  id         String        @id @default(uuid())
-  account_id String
-  account    SolanaAccount @relation(fields: [account_id], references: [id])
-  /// requested | failed
-  status     String
-  actor      String
-  error      String?
-  created_at DateTime      @default(now())
+  id              String        @id @default(uuid())
+  account_id      String
+  account         SolanaAccount @relation(fields: [account_id], references: [id])
+  /// requested | rate_limited | failed
+  status          String
+  actor           String
+  error           String?
+  /// rate_limited: when Circle may be asked again.
+  next_attempt_at DateTime?
+  created_at      DateTime      @default(now())
 
   @@index([account_id, created_at])
 }

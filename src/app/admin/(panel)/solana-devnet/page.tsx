@@ -32,7 +32,11 @@ export default async function SolanaPage() {
       ? dec(liquidity.data.free) < dec(settings.data.solana_usdc_alert_threshold)
       : false;
   const lastRequested = drips.ok ? drips.data.find((d) => d.status === 'requested') : undefined;
-  const nextDrip = lastRequested ? new Date(lastRequested.created_at.getTime() + DRIP_COOLDOWN_MS) : null;
+  const lastLimited = drips.ok ? drips.data.find((d) => d.status === 'rate_limited') : undefined;
+  const nextDrip = [
+    lastRequested ? new Date(lastRequested.created_at.getTime() + DRIP_COOLDOWN_MS) : null,
+    lastLimited?.next_attempt_at ?? null,
+  ].reduce<Date | null>((a, b) => (!a || (b && b > a) ? b : a), null);
 
   return (
     <>
@@ -91,7 +95,8 @@ export default async function SolanaPage() {
               <>
                 <ActionForm action={requestDripAction} submitLabel="Pedir USDC a Circle" variant="secondary" />
                 <p className="text-muted mt-2 text-xs">
-                  Un pedido cada 2 horas. El job lo pide solo cuando el saldo libre baja del umbral.
+                  Un pedido cada 2 horas como mínimo; si Circle responde 429, se espera su Retry-After o una hora. El job lo
+                  pide solo cuando el saldo libre baja del umbral.
                   {nextDrip && nextDrip > new Date() ? ` Próximo: ${formatDate(nextDrip)}.` : ''}
                 </p>
               </>

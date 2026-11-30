@@ -110,3 +110,14 @@ describe('solana helpers', () => {
     expect(incomingUsdc(tx, 'USER', MINT)).toBeNull();
   });
 });
+
+describe('Circle faucet Retry-After', () => {
+  it('reads seconds and HTTP dates, and ignores junk', async () => {
+    const { retryAfter } = await import('@/lib/solana/faucet');
+    expect(retryAfter('120')).toBe(120_000);
+    expect(retryAfter(null)).toBeNull();
+    expect(retryAfter('soon')).toBeNull();
+    const inAMinute = new Date(Date.now() + 60_000).toUTCString();
+    expect(retryAfter(inAMinute)).toBeGreaterThan(50_000);
+  });
+});
