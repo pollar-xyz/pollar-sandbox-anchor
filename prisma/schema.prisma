@@ -225,3 +225,30 @@ model FaucetDrip {
 
   @@index([account_id, created_at])
 }
+
+/// USDC moved by Circle CCTP from the Stellar liquidity wallet to the Solana devnet wallet.
+///
+/// pending -> approving -> burning -> burned -> attested -> minting -> completed, or failed.
+/// Every hash is saved before its transaction is sent, so a restart finds what was already on its way.
+model CctpTransfer {
+  id               String    @id @default(uuid())
+  status           String
+  /// USDC, 6 decimals: what CCTP moves. Stellar burns it at 7.
+  amount           Decimal   @db.Decimal(20, 6)
+  stellar_account  String
+  /// The Solana wallet's USDC token account: the burn's mint recipient.
+  solana_recipient String
+  approve_hash     String?
+  burn_hash        String?   @unique
+  burn_valid_until DateTime?
+  message          String?
+  attestation      String?
+  mint_signature   String?
+  mint_valid_until BigInt?
+  error            String?
+  actor            String
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @updatedAt
+
+  @@index([status])
+}

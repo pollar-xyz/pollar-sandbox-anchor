@@ -6,6 +6,7 @@ import { getLiquidity } from '@/lib/ramp/orders';
 import { getSettings } from '@/lib/settings';
 import { circleFaucetEnabled, DRIP_COOLDOWN_MS, PUBLIC_FAUCET_URL, SOL_FAUCET_URL } from '@/lib/solana/faucet';
 import { ActionForm } from '@/app/admin/_components/action-form';
+import { BridgeCard } from './bridge-card';
 import { Badge, Card, ErrorBox, Field, formatDate, inputClass, PageHeader, statusTone } from '@/app/admin/_components/ui';
 import {
   createSolanaWalletAction,
@@ -126,6 +127,8 @@ export default async function SolanaPage() {
           </Card>
         </div>
       )}
+
+      {liquidity.ok && liquidity.data.address && <BridgeCard />}
 
       <h2 className="mt-8 mb-3 text-lg font-semibold">Órdenes</h2>
       {!orders.ok ? (

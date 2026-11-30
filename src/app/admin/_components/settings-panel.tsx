@@ -41,6 +41,11 @@ const META: Record<SettingKey, { title: string; description: string }> = {
     description:
       'API REST /api/ramp/v1. Tasas en fiat por USDC; mínimos, máximos y comisión fija en fiat, comisión % sobre el monto en fiat. Tope diario: USDC que una wallet puede comprar por día UTC, sumando todas las monedas (las ventas no cuentan).',
   },
+  solana_bridge: {
+    title: 'Puente de USDC Stellar -> Solana (CCTP)',
+    description:
+      'Máximo por transferencia; USDC que siempre queda en Stellar para el DEX; y reposición automática: mueve auto_amount cuando el USDC libre de Solana baja de auto_below (auto_amount 0 la apaga).',
+  },
   solana_usdc_alert_threshold: {
     title: 'Umbral de USDC en Solana',
     description:

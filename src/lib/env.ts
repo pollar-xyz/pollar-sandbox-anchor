@@ -14,6 +14,8 @@ const schema = z.object({
   SOZU_FAUCET_URL: z.url(),
   USDC_ISSUER: z.string().length(56),
   WATCHER_ENABLED: z.enum(['true', 'false']),
+  /** Soroban RPC of Stellar testnet: the CCTP burn is a contract call. */
+  STELLAR_RPC_URL: z.url(),
   SOLANA_RPC_URL: z.url(),
   SOLANA_USDC_MINT: z.string().min(32).max(44),
   /** Clients of the REST ramp API: `name=key` pairs, comma separated. Keys of at least 32 characters. */

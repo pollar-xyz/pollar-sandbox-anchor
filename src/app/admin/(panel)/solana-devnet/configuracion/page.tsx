@@ -6,7 +6,7 @@ export default async function SolanaSettingsPage() {
   return (
     <SettingsPanel
       description="Rampa REST en Solana devnet. La auto-recepción y la expiración se comparten con SEP-24 y se editan allá."
-      keys={['solana_ramp', 'solana_usdc_alert_threshold']}
+      keys={['solana_ramp', 'solana_usdc_alert_threshold', 'solana_bridge']}
     />
   );
 }

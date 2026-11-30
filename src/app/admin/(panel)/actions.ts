@@ -14,6 +14,7 @@ import {
   rebootstrap,
   retireLiquidityWallet,
 } from '@/lib/liquidity';
+import { createTransfer } from '@/lib/cctp/transfers';
 import { failOrder, markReceived } from '@/lib/ramp/orders';
 import { setSetting } from '@/lib/settings';
 import { createSolanaAccount } from '@/lib/solana';
@@ -165,5 +166,12 @@ export async function failRampOrderAction(_prev: ActionResult | null, formData: 
     if (!note) return { ok: false, message: 'La nota es obligatoria.' };
     const order = await failOrder(text(formData, 'id'), note, `admin:${admin.email}`);
     return `Orden marcada como ${order.status}.`;
+  });
+}
+
+export async function bridgeFromStellarAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAdminAction(async (admin) => {
+    const transfer = await createTransfer(text(formData, 'amount'), `admin:${admin.email}`);
+    return `Transferencia creada (${transfer.amount.toFixed(6)} USDC). El job hace el approve y el burn en Stellar y el mint en Solana; tarda unos minutos.`;
   });
 }

@@ -40,6 +40,16 @@ const schemas = {
   }),
   /** Free USDC (balance minus open on-ramps) on the Solana wallet below which the admin warns and the faucet job asks Circle. */
   solana_usdc_alert_threshold: z.string(),
+  /**
+   * USDC moved from the Stellar liquidity wallet to the Solana wallet by CCTP. `stellar_keep` always stays on Stellar
+   * for the DEX. The job moves `auto_amount` whenever the Solana wallet's free USDC is under `auto_below`; 0 turns it off.
+   */
+  solana_bridge: z.object({
+    max_per_transfer: z.string(),
+    stellar_keep: z.string(),
+    auto_amount: z.string(),
+    auto_below: z.string(),
+  }),
 };
 
 function rampFiats<T extends z.ZodType>(item: T) {
@@ -90,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
     daily_onramp_usdc: '20',
   },
   solana_usdc_alert_threshold: '40',
+  solana_bridge: { max_per_transfer: '500', stellar_keep: '200', auto_amount: '0', auto_below: '100' },
 };
 
 export async function getSettings(): Promise<Settings> {

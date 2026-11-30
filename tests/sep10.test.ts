@@ -28,6 +28,7 @@ vi.stubEnv('FRIENDBOT_URL', 'https://friendbot.stellar.org');
 vi.stubEnv('SOZU_FAUCET_URL', 'https://faucet.example.org');
 vi.stubEnv('USDC_ISSUER', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
 vi.stubEnv('WATCHER_ENABLED', 'false');
+vi.stubEnv('STELLAR_RPC_URL', 'https://soroban-testnet.stellar.org');
 vi.stubEnv('SOLANA_RPC_URL', 'https://api.devnet.solana.com');
 vi.stubEnv('SOLANA_USDC_MINT', '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU');
 vi.stubEnv('RAMP_API_KEYS', `pollar=${'k'.repeat(40)}`);

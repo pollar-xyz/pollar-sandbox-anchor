@@ -1,6 +1,7 @@
 import { PublicKey } from '@solana/web3.js';
 import { db } from '../db';
 import { env } from '../env';
+import { advanceTransfers, autoBridge } from '../cctp/transfers';
 import { dec } from '../ramp/decimal';
 import {
   expireOrders,
@@ -80,11 +81,13 @@ async function runWhileHeld(lock: HeldLock): Promise<void> {
       ['scan', scanIncoming],
       ['payments', reconcilePayments],
       ['sweep', sweep],
+      ['cctp', advanceTransfers],
     ];
     for (const [name, step] of steps) await step().catch((err) => console.error(`[solana] ${name} failed`, err));
     if (Date.now() - lastRefill > FAUCET_EVERY_MS) {
       lastRefill = Date.now();
       await refill().catch((err) => console.error('[solana] refill failed', err));
+      await autoBridge().catch((err) => console.error('[solana] auto bridge failed', err));
     }
     await Promise.race([sleep(TICK_MS), lock.lost]);
   }
