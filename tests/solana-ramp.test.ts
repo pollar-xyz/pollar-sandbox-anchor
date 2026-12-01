@@ -121,3 +121,18 @@ describe('Circle faucet Retry-After', () => {
     expect(retryAfter(inAMinute)).toBeGreaterThan(50_000);
   });
 });
+
+describe('BOB on the Solana ramp', () => {
+  it('prices BOB at its rate within 1 to 5 USD for a buy', () => {
+    // 34.8 BOB = 5 USD: fee 0.70 + 1% = 1.05, 33.75 / 6.96 = 4.849137 USDC.
+    expect(
+      quoteRamp(DEFAULT_SETTINGS, { direction: 'onramp', fiat: 'BOB', amount: '34.8', denomination: 'fiat' }),
+    ).toMatchObject({
+      feeFiat: '1.05',
+      usdcAmount: '4.849137',
+    });
+    expect(() => quoteRamp(DEFAULT_SETTINGS, { direction: 'onramp', fiat: 'BOB', amount: '40', denomination: 'fiat' })).toThrow(
+      QuoteError,
+    );
+  });
+});

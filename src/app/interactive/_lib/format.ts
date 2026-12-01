@@ -45,7 +45,7 @@ export function bankDigitsLabel(asset: FiatCode): string {
   return min === max ? `${min}` : `${min} a ${max}`;
 }
 
-/** Returns an error message, or null when the CBU (ARS) / CCI (PEN) / account number (COP) is well formed. */
+/** Returns an error message, or null when the CBU (ARS) / CCI (PEN) / account number (COP, BOB) is well formed. */
 export function validateBankAccount(asset: FiatCode, value: string): string | null {
   const digits = value.replace(/[\s-]/g, '');
   const field = FIAT_META[asset].bankField;

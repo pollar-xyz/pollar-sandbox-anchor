@@ -37,7 +37,10 @@ describe('settings form', () => {
   it('parses edited values with the right types', () => {
     const values = { ...formOf('rates'), 'rates.PEN': ' 3.85 ', 'rates.spread_bps': '250' };
     const result = parseSettingForm('rates', reader(values));
-    expect(result).toEqual({ ok: true, value: { ARS: '1450', PEN: '3.85', COP: '4000', XLM: '4', spread_bps: 250 } });
+    expect(result).toEqual({
+      ok: true,
+      value: { ARS: '1450', PEN: '3.85', COP: '4000', BOB: '6.96', XLM: '4', spread_bps: 250 },
+    });
   });
 
   it('reports invalid leaves by field name', () => {
@@ -57,5 +60,16 @@ describe('settings form', () => {
     const swapped = { ...formOf('fees'), 'fees.ARS.deposit.min': '600000' };
     const result = parseSettingForm('fees', reader(swapped));
     expect(result).toEqual({ ok: false, errors: { 'fees.ARS.deposit.max': expect.any(String) } });
+  });
+});
+
+describe('saved settings and new currencies', () => {
+  it('fills a currency added after the row was saved, at any depth', async () => {
+    const { mergeSaved } = await import('@/lib/settings');
+    const saved = { rates: { ARS: '1500', PEN: '3.7', COP: '4000', USD: '1' } };
+    const merged = mergeSaved('solana_ramp', saved) as { rates: Record<string, string>; onramp: Record<string, unknown> };
+    expect(merged.rates.ARS).toBe('1500');
+    expect(merged.rates.BOB).toBe('6.96');
+    expect(merged.onramp.BOB).toBeDefined();
   });
 });

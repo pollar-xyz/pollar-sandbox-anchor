@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { FIAT_CODES } from '@/lib/assets';
+import { activeFiatCodes } from '@/lib/assets';
 import { limitByIp } from '@/lib/rate-limit';
 import { getSettings } from '@/lib/settings';
 import { errorResponse, preflight } from '@/lib/sep24/http';
@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     const { fees } = await getSettings();
     const deposit: Record<string, unknown> = {};
     const withdraw: Record<string, unknown> = {};
-    for (const code of FIAT_CODES) {
+    for (const code of await activeFiatCodes()) {
       for (const [target, cfg] of [
         [deposit, fees[code].deposit],
         [withdraw, fees[code].withdraw],

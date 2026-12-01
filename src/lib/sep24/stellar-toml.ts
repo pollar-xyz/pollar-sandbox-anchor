@@ -1,6 +1,6 @@
 import { AccountRole } from '@prisma/client';
 import { listActiveAccounts } from '../accounts';
-import { FIAT_CODES, FIAT_META, ISSUER_ROLE } from '../assets';
+import { activeFiatCodes, FIAT_META, ISSUER_ROLE } from '../assets';
 import { NETWORK_PASSPHRASE, publicUrl } from '../stellar';
 
 export class NotBootstrappedError extends Error {}
@@ -14,8 +14,8 @@ export async function buildStellarToml(): Promise<string> {
   const accounts = await listActiveAccounts();
   const byRole = new Map(accounts.map((a) => [a.role, a.public_key]));
   const signing = byRole.get(AccountRole.SIGNING);
-  const missing = [AccountRole.SIGNING, ...FIAT_CODES.map((c) => ISSUER_ROLE[c])].filter((r) => !byRole.has(r));
-  if (!signing || missing.length) throw new NotBootstrappedError(`Missing anchor accounts: ${missing.join(', ')}`);
+  const codes = await activeFiatCodes();
+  if (!signing || !codes.length) throw new NotBootstrappedError('Missing anchor accounts: SIGNING or every issuer');
 
   const lines = [
     'VERSION = "2.7.0"',
@@ -28,9 +28,9 @@ export async function buildStellarToml(): Promise<string> {
     '[DOCUMENTATION]',
     'ORG_NAME = "Pollar Sandbox"',
     `ORG_URL = ${str(publicUrl())}`,
-    'ORG_DESCRIPTION = "Stellar testnet anchor for testing ARS, PEN and COP ramps end to end. Not a real anchor: no real money moves."',
+    'ORG_DESCRIPTION = "Stellar testnet anchor for testing ARS, PEN, COP and BOB ramps end to end. Not a real anchor: no real money moves."',
   ];
-  for (const code of FIAT_CODES) {
+  for (const code of codes) {
     lines.push(
       '',
       '[[CURRENCIES]]',

@@ -1,9 +1,9 @@
 import { AccountRole } from '@prisma/client';
 import { Asset } from '@stellar/stellar-sdk';
-import { requireActiveAccount } from './accounts';
+import { listActiveAccounts, requireActiveAccount } from './accounts';
 import { env } from './env';
 
-export const FIAT_CODES = ['ARS', 'PEN', 'COP'] as const;
+export const FIAT_CODES = ['ARS', 'PEN', 'COP', 'BOB'] as const;
 export type FiatCode = (typeof FIAT_CODES)[number];
 
 export function isFiatCode(code: string): code is FiatCode {
@@ -14,11 +14,12 @@ export const ISSUER_ROLE: Record<FiatCode, AccountRole> = {
   ARS: AccountRole.ISSUER_ARS,
   PEN: AccountRole.ISSUER_PEN,
   COP: AccountRole.ISSUER_COP,
+  BOB: AccountRole.ISSUER_BOB,
 };
 
 export interface FiatMeta {
   name: string;
-  country: 'AR' | 'PE' | 'CO';
+  country: 'AR' | 'PE' | 'CO' | 'BO';
   symbol: string;
   bankField: string;
   /** Digits a destination bank account must have. Colombia has no fixed-length interbank number. */
@@ -59,11 +60,28 @@ export const FIAT_META: Record<FiatCode, FiatMeta> = {
     alias: 'COP.SANDBOX.POLLAR',
     timeZone: 'America/Bogota',
   },
+  BOB: {
+    name: 'Boliviano Sandbox',
+    country: 'BO',
+    symbol: 'Bs',
+    bankField: 'Número de cuenta',
+    bankDigits: { min: 8, max: 15 },
+    bankName: 'Banco Sandbox',
+    alias: 'BOB.SANDBOX.POLLAR',
+    timeZone: 'America/La_Paz',
+  },
 };
 
 export async function fiatAsset(code: FiatCode): Promise<Asset> {
   const issuer = await requireActiveAccount(ISSUER_ROLE[code]);
   return new Asset(code, issuer.public_key);
+}
+
+/** The fiat codes whose issuer exists: a code added to FIAT_CODES is served once a bootstrap created its issuer. */
+export async function activeFiatCodes(): Promise<FiatCode[]> {
+  const issuers = await listActiveAccounts();
+  const roles = new Set(issuers.map((a) => a.role));
+  return FIAT_CODES.filter((code) => roles.has(ISSUER_ROLE[code]));
 }
 
 export function usdcAsset(): Asset {

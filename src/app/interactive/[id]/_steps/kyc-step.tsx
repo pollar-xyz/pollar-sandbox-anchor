@@ -27,6 +27,7 @@ export function KycStep({ id, defaults }: { id: string; defaults: KycData }) {
                 <option value="DNI">DNI</option>
                 <option value="CE">CE (Carné de Extranjería)</option>
                 <option value="CC">CC (Cédula de Ciudadanía)</option>
+                <option value="CI">CI (Cédula de Identidad)</option>
               </select>
             </div>
             <div>
@@ -42,6 +43,7 @@ export function KycStep({ id, defaults }: { id: string; defaults: KycData }) {
                 <option value="AR">Argentina</option>
                 <option value="PE">Perú</option>
                 <option value="CO">Colombia</option>
+                <option value="BO">Bolivia</option>
               </select>
             </div>
           </div>

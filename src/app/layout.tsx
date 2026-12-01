@@ -8,7 +8,7 @@ const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin']
 
 export const metadata: Metadata = {
   title: 'Pollar Sandbox Anchor',
-  description: 'Stellar testnet anchor (SEP-1, SEP-10, SEP-24) for ARS, PEN and COP ramps. No real money moves.',
+  description: 'Stellar testnet anchor (SEP-1, SEP-10, SEP-24) for ARS, PEN, COP and BOB ramps. No real money moves.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

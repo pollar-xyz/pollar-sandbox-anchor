@@ -6,12 +6,13 @@ const perAsset = z.object({ deposit: limits, withdraw: limits });
 
 const schemas = {
   /** Same fees and limits as the real anchor publishes in /info. */
-  fees: z.object({ ARS: perAsset, PEN: perAsset, COP: perAsset }),
+  fees: z.object({ ARS: perAsset, PEN: perAsset, COP: perAsset, BOB: perAsset }),
   /** Units of each asset per 1 USDC, used for DEX offers. */
   rates: z.object({
     ARS: z.string(),
     PEN: z.string(),
     COP: z.string(),
+    BOB: z.string(),
     XLM: z.string(),
     spread_bps: z.number().int().min(0),
   }),
@@ -20,6 +21,7 @@ const schemas = {
     ARS: z.object({ daily: z.string() }),
     PEN: z.object({ daily: z.string() }),
     COP: z.object({ daily: z.string() }),
+    BOB: z.object({ daily: z.string() }),
   }),
   /** 0 disables it; otherwise a deposit is marked received this many seconds after the ticket is shown. */
   auto_receive_seconds: z.number().int().min(0),
@@ -53,7 +55,7 @@ const schemas = {
 };
 
 function rampFiats<T extends z.ZodType>(item: T) {
-  return z.object({ ARS: item, PEN: item, COP: item, USD: item });
+  return z.object({ ARS: item, PEN: item, COP: item, BOB: item, USD: item });
 }
 
 export type Settings = { [K in keyof typeof schemas]: z.infer<(typeof schemas)[K]> };
@@ -75,26 +77,32 @@ export const DEFAULT_SETTINGS: Settings = {
       deposit: { min: '4000', max: '20000', fee_fixed: '400', fee_percent: '1' },
       withdraw: { min: '4000', max: '400000', fee_fixed: '400', fee_percent: '2' },
     },
+    BOB: {
+      deposit: { min: '6.96', max: '34.8', fee_fixed: '0.7', fee_percent: '1' },
+      withdraw: { min: '6.96', max: '696', fee_fixed: '0.7', fee_percent: '2' },
+    },
   },
-  rates: { ARS: '1450', PEN: '3.7', COP: '4000', XLM: '4', spread_bps: 100 },
-  account_limits: { ARS: { daily: '29000' }, PEN: { daily: '74' }, COP: { daily: '80000' } },
+  rates: { ARS: '1450', PEN: '3.7', COP: '4000', BOB: '6.96', XLM: '4', spread_bps: 100 },
+  account_limits: { ARS: { daily: '29000' }, PEN: { daily: '74' }, COP: { daily: '80000' }, BOB: { daily: '139.2' } },
   auto_receive_seconds: 0,
   expire_minutes: 60,
   usdc_alert_threshold: '200',
   max_usdc_per_offer: '20',
   solana_ramp: {
-    rates: { ARS: '1450', PEN: '3.7', COP: '4000', USD: '1' },
+    rates: { ARS: '1450', PEN: '3.7', COP: '4000', BOB: '6.96', USD: '1' },
     // A buy takes at most 5 USDC of the faucet's 20 every 2 hours; a sale brings USDC in, so it goes up to 100.
     onramp: {
       ARS: { min: '1450', max: '7250', fee_fixed: '145', fee_percent: '1' },
       PEN: { min: '3.7', max: '18.5', fee_fixed: '0.37', fee_percent: '1' },
       COP: { min: '4000', max: '20000', fee_fixed: '400', fee_percent: '1' },
+      BOB: { min: '6.96', max: '34.8', fee_fixed: '0.7', fee_percent: '1' },
       USD: { min: '1', max: '5', fee_fixed: '0.1', fee_percent: '1' },
     },
     offramp: {
       ARS: { min: '1450', max: '145000', fee_fixed: '145', fee_percent: '2' },
       PEN: { min: '3.7', max: '370', fee_fixed: '0.37', fee_percent: '2' },
       COP: { min: '4000', max: '400000', fee_fixed: '400', fee_percent: '2' },
+      BOB: { min: '6.96', max: '696', fee_fixed: '0.7', fee_percent: '2' },
       USD: { min: '1', max: '100', fee_fixed: '0.1', fee_percent: '2' },
     },
     daily_onramp_usdc: '20',
@@ -116,12 +124,20 @@ export async function getSettings(): Promise<Settings> {
 }
 
 /**
- * A row saved before an asset existed lacks that asset's entry; the default fills it in instead of the whole
- * row failing validation and every saved value falling back to its default.
+ * A row saved before an asset existed lacks that asset's entry, at whatever depth (solana_ramp keeps its currencies
+ * one level down); the default fills it in instead of the whole row failing validation and every saved value
+ * falling back to its default.
  */
+/** A saved row with the defaults of anything it lacks. Exported for tests. */
+export function mergeSaved(key: SettingKey, value: unknown): unknown {
+  return withDefaults(DEFAULT_SETTINGS[key], value);
+}
+
 function withDefaults(fallback: unknown, value: unknown): unknown {
   if (!isRecord(fallback) || !isRecord(value)) return value;
-  return { ...fallback, ...value };
+  const merged: Record<string, unknown> = { ...fallback };
+  for (const [key, item] of Object.entries(value)) merged[key] = withDefaults(fallback[key], item);
+  return merged;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

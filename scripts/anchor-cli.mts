@@ -1,6 +1,6 @@
 // Operator CLI for self-hosters and local work, so the anchor can be bootstrapped before the admin login is configured.
 // Usage: pnpm cli <command> [args]
-//   status | bootstrap | rebootstrap | liquidity-wallet [label] | mint <accountId> <ARS|PEN|COP> <amount>
+//   status | bootstrap | rebootstrap | liquidity-wallet [label] | mint <accountId> <ARS|PEN|COP|BOB> <amount>
 //   sozu <accountId> | offers [accountId] | depth
 import { existsSync } from 'node:fs';
 import type { FiatCode } from '../src/lib/assets';
@@ -61,7 +61,7 @@ switch (command) {
     break;
   default:
     console.error(
-      'Commands: status | bootstrap | rebootstrap | liquidity-wallet [label] | mint <id> <ARS|PEN|COP> <amount> | sozu <id> | offers [id] | depth',
+      'Commands: status | bootstrap | rebootstrap | liquidity-wallet [label] | mint <id> <ARS|PEN|COP|BOB> <amount> | sozu <id> | offers [id] | depth',
     );
     process.exitCode = 1;
 }

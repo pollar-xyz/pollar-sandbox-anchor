@@ -4,11 +4,12 @@ import { toStroops } from '@/lib/amount';
 import { assetKey } from '@/lib/liquidity/onchain';
 import { type BookCode, offerPrice, planOffers } from '@/lib/liquidity/pricing';
 
-const rates = { ARS: '1450', PEN: '3.7', COP: '4000', XLM: '4', spread_bps: 100 };
+const rates = { ARS: '1450', PEN: '3.7', COP: '4000', BOB: '6.96', XLM: '4', spread_bps: 100 };
 const assets: Record<BookCode, Asset> = {
   ARS: new Asset('ARS', Keypair.random().publicKey()),
   PEN: new Asset('PEN', Keypair.random().publicKey()),
   COP: new Asset('COP', Keypair.random().publicKey()),
+  BOB: new Asset('BOB', Keypair.random().publicKey()),
   XLM: Asset.native(),
   USDC: new Asset('USDC', Keypair.random().publicKey()),
 };
@@ -57,6 +58,7 @@ describe('planOffers', () => {
     ARS: '1000000',
     PEN: '10000',
     COP: null,
+    BOB: null,
     XLM: '10000',
     USDC: '300',
   };

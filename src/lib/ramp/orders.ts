@@ -163,7 +163,7 @@ function parseQuoteInput(input: QuoteInput): {
 } {
   if (input.direction !== 'onramp' && input.direction !== 'offramp')
     throw new RampError('invalid_request', 'direction must be onramp or offramp');
-  if (!isRampFiat(input.fiat)) throw new RampError('invalid_request', 'fiat must be ARS, PEN, COP or USD');
+  if (!isRampFiat(input.fiat)) throw new RampError('invalid_request', 'fiat must be ARS, PEN, COP, BOB or USD');
   if (input.denomination !== 'fiat' && input.denomination !== 'crypto')
     throw new RampError('invalid_request', 'denomination must be fiat or crypto');
   const decimals = input.denomination === 'fiat' ? 2 : 6;
@@ -260,7 +260,7 @@ export async function createOrder(client: string, input: CreateOrderInput): Prom
     const order = await db().$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CREATE_LOCK})`;
       if (parsed.direction === 'onramp') {
-        // Across every fiat, so splitting buys between ARS, PEN, COP and USD does not raise the cap.
+        // Across every fiat, so splitting buys between currencies does not raise the cap.
         const bought = await tx.rampOrder.aggregate({
           _sum: { usdc_amount: true },
           where: {

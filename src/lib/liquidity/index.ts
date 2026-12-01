@@ -62,15 +62,21 @@ export const CORE_ROLES = [
   AccountRole.ISSUER_ARS,
   AccountRole.ISSUER_PEN,
   AccountRole.ISSUER_COP,
+  AccountRole.ISSUER_BOB,
   AccountRole.DISTRIBUTION,
   AccountRole.WITHDRAW,
 ] as const;
 
 /** Stock DISTRIBUTION is topped up to on every bootstrap. Issuers can always mint more. */
-export const DISTRIBUTION_STOCK: Record<FiatCode, string> = { ARS: '100000000', PEN: '1000000', COP: '1000000000' };
+export const DISTRIBUTION_STOCK: Record<FiatCode, string> = {
+  ARS: '100000000',
+  PEN: '1000000',
+  COP: '1000000000',
+  BOB: '2000000',
+};
 
 /** Default stock minted to a new liquidity wallet. */
-export const LIQUIDITY_STOCK: Record<FiatCode, string> = { ARS: '50000000', PEN: '500000', COP: '500000000' };
+export const LIQUIDITY_STOCK: Record<FiatCode, string> = { ARS: '50000000', PEN: '500000', COP: '500000000', BOB: '1000000' };
 
 function log(actor: string, message: string): void {
   console.info(`[liquidity] ${actor}: ${message}`);
@@ -142,7 +148,32 @@ async function bootstrapGeneration(actor: string, generation: number): Promise<A
 
 /** Creates and funds whatever core account is missing in the current generation. Idempotent. */
 export async function bootstrap(actor: string): Promise<AnchorAccount[]> {
-  return bootstrapGeneration(actor, (await currentGeneration()) || 1);
+  const accounts = await bootstrapGeneration(actor, (await currentGeneration()) || 1);
+  await stockLiquidityWallets(actor);
+  return accounts;
+}
+
+/**
+ * A fiat asset added after a liquidity wallet was created: the wallet gets its trustline and stock, and its offers
+ * are published again so the new pairs are quoted.
+ */
+async function stockLiquidityWallets(actor: string): Promise<void> {
+  const assets = await fiatAssets();
+  for (const wallet of await listActiveAccounts(AccountRole.LIQUIDITY)) {
+    const loaded = await loadAccountOrNull(wallet.public_key);
+    if (!loaded) continue;
+    const missing = FIAT_CODES.filter((code) => balanceOf(loaded, assets[code]) === null);
+    if (!missing.length) continue;
+    await ensureTrustlines(
+      keypairOf(wallet),
+      missing.map((code) => assets[code]),
+    );
+    for (const code of missing) {
+      const hash = await topUp(wallet.public_key, code, LIQUIDITY_STOCK[code]);
+      if (hash) log(actor, `stocked ${wallet.public_key} with ${LIQUIDITY_STOCK[code]} ${code} (${hash})`);
+    }
+    await publishOffers(wallet.id);
+  }
 }
 
 /** After a testnet reset: retires the current generation and bootstraps a new one, liquidity included. */

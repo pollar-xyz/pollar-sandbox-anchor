@@ -30,10 +30,10 @@ export default function DocsPage() {
       <main className="mx-auto max-w-3xl px-4 py-12 text-[15px]">
         <h1 className="text-3xl font-bold">Pollar Sandbox Anchor</h1>
         <p className="text-muted mt-3">
-          A public Stellar <strong>testnet</strong> anchor for <Code>ARS</Code>, <Code>PEN</Code> and <Code>COP</Code>. It
-          speaks SEP-1, SEP-10 and SEP-24 with the same endpoints, fields, statuses and fees as a real Latin American fiat
-          anchor, so you can build and test on-ramps and off-ramps end to end. No real money moves and no real KYC is required.
-          It is not affiliated with any real anchor.
+          A public Stellar <strong>testnet</strong> anchor for <Code>ARS</Code>, <Code>PEN</Code>, <Code>COP</Code> and{' '}
+          <Code>BOB</Code>. It speaks SEP-1, SEP-10 and SEP-24 with the same endpoints, fields, statuses and fees as a real
+          Latin American fiat anchor, so you can build and test on-ramps and off-ramps end to end. No real money moves and no
+          real KYC is required. It is not affiliated with any real anchor.
         </p>
 
         <nav className="mt-6 flex flex-wrap gap-3 text-sm">
@@ -58,8 +58,8 @@ export default function DocsPage() {
         <Section id="quickstart" title="Quickstart">
           <ol className="list-decimal space-y-2 pl-6">
             <li>
-              Create and fund a testnet account (friendbot) and add a trustline to <Code>ARS</Code>, <Code>PEN</Code> or{' '}
-              <Code>COP</Code>. The issuers are listed in{' '}
+              Create and fund a testnet account (friendbot) and add a trustline to <Code>ARS</Code>, <Code>PEN</Code>,{' '}
+              <Code>COP</Code> or <Code>BOB</Code>. The issuers are listed in{' '}
               <a className="text-brand underline" href="/.well-known/stellar.toml">
                 stellar.toml
               </a>
@@ -172,7 +172,7 @@ export default function DocsPage() {
 
         <Section id="usdc" title="Testnet USDC">
           <p>
-            The sandbox keeps DEX offers between ARS, PEN, COP, XLM and Circle&apos;s testnet USDC (
+            The sandbox keeps DEX offers between ARS, PEN, COP, BOB, XLM and Circle&apos;s testnet USDC (
             <Code>USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5</Code>), so path payments like ARS to USDC work
             on testnet. To get testnet USDC for your own account use the{' '}
             <a className="text-brand underline" href="https://faucet.sozu.capital">

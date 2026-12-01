@@ -62,7 +62,7 @@ export default async function LiquidityPage() {
               {wallets.length > 0 && (
                 <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
                   Ya hay {wallets.length === 1 ? 'una wallet' : `${wallets.length} wallets`} de liquidez y con una alcanza: ARS,
-                  PEN y COP se emiten sin límite y el USDC se carga en la misma wallet una vez por hora. Otra wallet solo
+                  PEN, COP y BOB se emiten sin límite y el USDC se carga en la misma wallet una vez por hora. Otra wallet solo
                   duplica las ofertas, y no sirve para saltear el cooldown de Sozu.
                 </p>
               )}

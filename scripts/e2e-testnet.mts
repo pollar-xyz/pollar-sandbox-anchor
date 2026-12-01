@@ -1,6 +1,6 @@
 // End-to-end run against a live anchor on testnet: SEP-10, a deposit and a withdrawal, checked on-chain.
 // The hosted form steps are driven through the same transition functions the pages call.
-// Usage: pnpm e2e [baseUrl] [ARS|PEN|COP]   (default http://localhost:3090, ARS)
+// Usage: pnpm e2e [baseUrl] [ARS|PEN|COP|BOB]   (default http://localhost:3090, ARS)
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -15,10 +15,10 @@ const transitions = await import('../src/lib/sep24/transitions');
 const { db } = await import('../src/lib/db');
 
 const base = (process.argv[2] ?? 'http://localhost:3090').replace(/\/$/, '');
-const code = (process.argv[3] ?? 'ARS') as 'ARS' | 'PEN' | 'COP';
+const code = (process.argv[3] ?? 'ARS') as 'ARS' | 'PEN' | 'COP' | 'BOB';
 // About 5 and 2 USD, inside the default 1 to 10 USD limits.
-const depositAmount = { ARS: '7000', PEN: '18', COP: '20000' }[code];
-const withdrawAmount = { ARS: '3000', PEN: '8', COP: '8000' }[code];
+const depositAmount = { ARS: '7000', PEN: '18', COP: '20000', BOB: '34' }[code];
+const withdrawAmount = { ARS: '3000', PEN: '8', COP: '8000', BOB: '14' }[code];
 const horizon = new Horizon.Server(process.env.HORIZON_URL ?? 'https://horizon-testnet.stellar.org');
 
 function log(step: string, data?: unknown) {
@@ -108,7 +108,7 @@ const before = (await poll(token, wd.id, () => true)) as Record<string, any>;
 log('withdraw incomplete hides anchor account', { withdraw_anchor_account: before.withdraw_anchor_account ?? null });
 await transitions.submitWithdrawDetails(wd.id, {
   amount: withdrawAmount,
-  destination: { holder: 'Juana Perez', bankAccount: '0'.repeat({ ARS: 22, PEN: 20, COP: 16 }[code]) },
+  destination: { holder: 'Juana Perez', bankAccount: '0'.repeat({ ARS: 22, PEN: 20, COP: 16, BOB: 12 }[code]) },
 });
 const instr = await poll(token, wd.id, (s) => s === 'pending_user_transfer_start');
 log('withdraw instructions', { to: instr.withdraw_anchor_account, memo: instr.withdraw_memo, amount_in: instr.amount_in });

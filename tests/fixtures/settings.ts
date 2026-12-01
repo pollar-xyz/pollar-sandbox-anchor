@@ -19,6 +19,15 @@ export const TEST_SETTINGS: Settings = {
       deposit: { min: '10000', max: '5000000', fee_fixed: '1000', fee_percent: '1' },
       withdraw: { min: '10000', max: '5000000', fee_fixed: '1000', fee_percent: '2' },
     },
+    BOB: {
+      deposit: { min: '7', max: '50000', fee_fixed: '1', fee_percent: '1' },
+      withdraw: { min: '7', max: '50000', fee_fixed: '1', fee_percent: '2' },
+    },
   },
-  account_limits: { ARS: { daily: '1000000' }, PEN: { daily: '6000' }, COP: { daily: '20000000' } },
+  account_limits: {
+    ARS: { daily: '1000000' },
+    PEN: { daily: '6000' },
+    COP: { daily: '20000000' },
+    BOB: { daily: '100000' },
+  },
 };

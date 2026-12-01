@@ -20,7 +20,7 @@ const MAGIC_CENTS: { cents: string; status: MagicStatus; label: string }[] = [
 export type MagicCode = FiatCode | 'USD' | 'USDC';
 
 /** A whole amount inside the default limits, to show each magic ending on. */
-const EXAMPLE_BASE: Record<MagicCode, string> = { ARS: '2000', PEN: '5', COP: '5000', USD: '5', USDC: '5' };
+const EXAMPLE_BASE: Record<MagicCode, string> = { ARS: '2000', PEN: '5', COP: '5000', BOB: '20', USD: '5', USDC: '5' };
 
 export interface MagicAmount {
   cents: string;
