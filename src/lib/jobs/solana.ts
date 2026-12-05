@@ -3,19 +3,12 @@ import { db } from '../db';
 import { env } from '../env';
 import { advanceTransfers, autoBridge } from '../cctp/transfers';
 import { dec } from '../ramp/decimal';
-import {
-  expireOrders,
-  getLiquidity,
-  handleIncoming,
-  onrampsAwaitingTransfer,
-  markReceived,
-  RampError,
-  reconcilePayments,
-} from '../ramp/orders';
+import { getLiquidity, handleIncoming, reconcilePayments } from '../ramp/orders';
 import { getSettings } from '../settings';
 import { getSolanaAccount, incomingUsdc, parsedTransaction, signaturesSince, usdcAccountOf } from '../solana';
 import { circleFaucetEnabled, requestDrip } from '../solana/faucet';
 import { type HeldLock, tryAdvisoryLock } from './lock';
+import { sweepRamp } from './ramp';
 
 const LOCK_KEY = 1_340_141;
 const LOCK_RETRY_MS = 60_000;
@@ -41,25 +34,19 @@ export async function scanIncoming(): Promise<number> {
     const tx = await parsedTransaction(signature);
     const payment = tx ? incomingUsdc(tx, owner, env().SOLANA_USDC_MINT) : null;
     if (payment) {
-      const order = await handleIncoming(payment);
+      const order = await handleIncoming({
+        chain: 'solana',
+        id: payment.signature,
+        from: payment.from,
+        units: payment.units,
+        memo: payment.memo,
+      });
       if (order) console.info(`[solana] payment ${signature} -> order ${order.id}`);
     }
     // The cursor only moves past a signature once it is handled.
     await db().streamCursor.upsert({ where: { key }, create: { key, cursor: signature }, update: { cursor: signature } });
   }
   return signatures.length;
-}
-
-/** Expires stale orders and, with auto-receive on, confirms the transfer of on-ramps that waited long enough. */
-async function sweep(): Promise<void> {
-  await expireOrders();
-  const { auto_receive_seconds: seconds } = await getSettings();
-  if (seconds <= 0) return;
-  for (const id of await onrampsAwaitingTransfer(seconds)) {
-    await markReceived(id, 'system').catch((err) => {
-      if (!(err instanceof RampError)) throw err;
-    });
-  }
 }
 
 /** Asks Circle for USDC when the free balance is under the threshold. `requestDrip` keeps its own cooldown. */
@@ -79,8 +66,8 @@ async function runWhileHeld(lock: HeldLock): Promise<void> {
   while (!lockLost) {
     const steps: Array<[string, () => Promise<unknown>]> = [
       ['scan', scanIncoming],
-      ['payments', reconcilePayments],
-      ['sweep', sweep],
+      ['payments', () => reconcilePayments('solana')],
+      ['sweep', () => sweepRamp('solana')],
       ['cctp', advanceTransfers],
     ];
     for (const [name, step] of steps) await step().catch((err) => console.error(`[solana] ${name} failed`, err));

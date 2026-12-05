@@ -8,5 +8,8 @@ allowBuilds:
   bigint-buffer: false
   bufferutil: false
   utf-8-validate: false
+  # Pulled in by @hiero-ledger/sdk. Its postinstall only warns about mismatched protobufjs versions; the runtime needs
+  # nothing it builds.
+  protobufjs: false
 overrides:
   '@types/node': 24.13.2

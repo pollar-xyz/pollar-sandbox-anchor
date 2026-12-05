@@ -15,6 +15,16 @@ import {
   retireLiquidityWallet,
 } from '@/lib/liquidity';
 import { createTransfer } from '@/lib/cctp/transfers';
+import {
+  createHederaKey,
+  createUsdtToken,
+  getHederaAccount,
+  isReady,
+  mintUsdt,
+  resolveAccount,
+  retireHederaAccount,
+} from '@/lib/hedera';
+import { assetUnits, isAmount } from '@/lib/ramp/decimal';
 import { failOrder, markReceived } from '@/lib/ramp/orders';
 import { setSetting } from '@/lib/settings';
 import { createSolanaAccount } from '@/lib/solana';
@@ -141,6 +151,47 @@ export async function createSolanaWalletAction(_prev: ActionResult | null, _form
   return runAdminAction(async () => {
     const account = await createSolanaAccount();
     return `Wallet de Solana creada: ${account.public_key}. Cargale SOL y USDC de devnet.`;
+  });
+}
+
+export async function createHederaKeyAction(_prev: ActionResult | null, _formData: FormData): Promise<ActionResult> {
+  return runAdminAction(async () => {
+    const account = await createHederaKey();
+    return `Clave creada. Mandale HBAR de testnet a 0x${account.evm_address} desde el faucet del portal para crear la cuenta.`;
+  });
+}
+
+export async function resolveHederaAccountAction(_prev: ActionResult | null, _formData: FormData): Promise<ActionResult> {
+  return runAdminAction(async () => {
+    const account = await resolveAccount();
+    if (!account) return { ok: false, message: 'No hay clave de Hedera.' };
+    if (!account.account_id) return { ok: false, message: 'El mirror node todavía no muestra la cuenta. ¿Llegó el HBAR?' };
+    return `Cuenta encontrada: ${account.account_id}.`;
+  });
+}
+
+export async function createUsdtTokenAction(_prev: ActionResult | null, _formData: FormData): Promise<ActionResult> {
+  return runAdminAction(async () => {
+    const account = await createUsdtToken();
+    return `Token creado: ${account.token_id}.`;
+  });
+}
+
+export async function mintUsdtAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  return runAdminAction(async () => {
+    const amount = text(formData, 'amount');
+    if (!isAmount(amount, 6)) return { ok: false, message: 'Monto inválido (hasta 6 decimales).' };
+    const account = await getHederaAccount();
+    if (!isReady(account)) return { ok: false, message: 'Falta la cuenta o el token.' };
+    await mintUsdt(account, assetUnits(amount));
+    return `Minteados ${amount} USDT en la treasury.`;
+  });
+}
+
+export async function retireHederaAccountAction(_prev: ActionResult | null, _formData: FormData): Promise<ActionResult> {
+  return runAdminAction(async () => {
+    await retireHederaAccount();
+    return 'Cuenta retirada. Generá una clave nueva y creá el token otra vez.';
   });
 }
 

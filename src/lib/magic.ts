@@ -16,11 +16,19 @@ const MAGIC_CENTS: { cents: string; status: MagicStatus; label: string }[] = [
   { cents: '55', status: 'no_market', label: 'no_market' },
 ];
 
-/** Codes magic amounts apply to: the SEP-24 fiat assets, and USD on the Solana ramp. */
-export type MagicCode = FiatCode | 'USD' | 'USDC';
+/** Codes magic amounts apply to: the SEP-24 fiat assets, and USD and the crypto assets of the REST ramp. */
+export type MagicCode = FiatCode | 'USD' | 'USDC' | 'USDT';
 
 /** A whole amount inside the default limits, to show each magic ending on. */
-const EXAMPLE_BASE: Record<MagicCode, string> = { ARS: '2000', PEN: '5', COP: '5000', BOB: '20', USD: '5', USDC: '5' };
+const EXAMPLE_BASE: Record<MagicCode, string> = {
+  ARS: '2000',
+  PEN: '5',
+  COP: '5000',
+  BOB: '20',
+  USD: '5',
+  USDC: '5',
+  USDT: '5',
+};
 
 export interface MagicAmount {
   cents: string;

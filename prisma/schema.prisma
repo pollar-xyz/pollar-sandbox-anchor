@@ -149,12 +149,33 @@ model SolanaAccount {
   faucet_drips FaucetDrip[]
 }
 
+/// The anchor's account on Hedera testnet: treasury and supply key of the "Pollar Sandbox USDT" token, so it pays
+/// on-ramps from what it mints and receives off-ramps. Hedera testnet resets now and then and takes account and token
+/// with it; a new key and token are made from the admin.
+model HederaAccount {
+  id          String   @id @default(uuid())
+  /// Compressed secp256k1 public key, hex.
+  public_key  String   @unique
+  /// The key's EVM address, 40 lowercase hex chars without `0x`. HBAR sent to it creates the account.
+  evm_address String   @unique
+  /// `0.0.N`, null until the account exists on testnet.
+  account_id  String?  @unique
+  /// The HTS token, `0.0.N`, null until it is created.
+  token_id    String?  @unique
+  /// The raw private key, hex, encrypted with SECRETS_ENCRYPTION_KEY.
+  secret_enc  String
+  active      Boolean  @default(true)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+}
+
 enum RampDirection {
   onramp
   offramp
 }
 
-/// An order of the REST ramp API (/api/ramp/v1), settled in USDC on Solana devnet.
+/// An order of the REST ramp API (/api/ramp/v1), settled in USDC on Solana devnet or in the sandbox's USDT on
+/// Hedera testnet (`chain` + `asset`).
 ///
 /// On-ramp:  awaiting_transfer -> received -> paying -> completed
 /// Off-ramp: awaiting_funds -> funded -> completed
@@ -168,20 +189,26 @@ model RampOrder {
   status              String
   fiat_code           String
   fiat_amount         Decimal       @db.Decimal(20, 2)
-  usdc_amount         Decimal       @db.Decimal(20, 6)
+  /// solana | hedera
+  chain               String        @default("solana")
+  /// USDC on solana, USDT on hedera.
+  asset               String        @default("USDC")
+  crypto_amount       Decimal       @db.Decimal(20, 6)
   fee_fiat            Decimal       @db.Decimal(20, 2)
-  /// Fiat units per USDC the order was priced at.
+  /// Fiat units per unit of `asset` the order was priced at.
   rate                Decimal       @db.Decimal(20, 7)
-  /// The user's Solana wallet: where an on-ramp pays and where an off-ramp's USDC must come from.
+  /// The user's wallet on `chain`, a Solana address or a Hedera `0.0.N`: where an on-ramp pays.
   wallet              String
   /// Bank account an off-ramp pays out to.
   payee               Json?
   /// Off-ramp: the owner address the user pays, and the memo that ties the payment to this order.
   deposit_address     String?
   memo                String?       @unique
-  /// On-ramp: the delivery. Off-ramp: the user's payment.
+  /// On-ramp: the delivery. Off-ramp: the user's payment. A Solana signature or a Hedera transaction id
+  /// (`0.0.X@seconds.nanos`).
   tx_signature        String?       @unique
-  /// An on-ramp payment sent but not confirmed yet, with the last block height it can land at.
+  /// An on-ramp payment sent but not confirmed yet, and the last moment it can land at: a block height on Solana,
+  /// epoch seconds on Hedera.
   pending_signature   String?
   pending_valid_until BigInt?
   refund_signature    String?

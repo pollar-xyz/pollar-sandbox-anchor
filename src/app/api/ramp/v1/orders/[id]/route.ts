@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateClient, rampErrorResponse } from '@/lib/ramp/http';
+import { ledgerFor } from '@/lib/ramp/ledgers';
 import { getOrder } from '@/lib/ramp/orders';
 import { serializeOrder } from '@/lib/ramp/serialize';
 
@@ -10,7 +11,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (client instanceof NextResponse) return client;
   try {
     const { id } = await params;
-    return NextResponse.json(serializeOrder(await getOrder(id, client)));
+    const order = await getOrder(id, client);
+    return NextResponse.json(serializeOrder(order, await ledgerFor(order.chain).token()));
   } catch (err) {
     return rampErrorResponse(err);
   }

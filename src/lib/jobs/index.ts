@@ -1,4 +1,5 @@
 import { env } from '../env';
+import { runHederaJobs } from './hedera';
 import { runSolanaJobs } from './solana';
 import { runSozuJob } from './sozu';
 import { startSweeper } from './sweeper';
@@ -22,8 +23,9 @@ export function startBackgroundJobs(): void {
   if (config.WATCHER_ENABLED === 'true') {
     void runWithdrawWatcher();
     void runSolanaJobs();
+    void runHederaJobs();
     void runSozuJob();
   } else {
-    console.info('[jobs] WATCHER_ENABLED is false, withdraw watcher, Solana jobs and Sozu job not started');
+    console.info('[jobs] WATCHER_ENABLED is false, withdraw watcher, Solana and Hedera jobs and Sozu job not started');
   }
 }

@@ -18,6 +18,8 @@ const schema = z.object({
   STELLAR_RPC_URL: z.url(),
   SOLANA_RPC_URL: z.url(),
   SOLANA_USDC_MINT: z.string().min(32).max(44),
+  /** Mirror node REST base URL of Hedera testnet, without `/api/v1`: accounts, balances and transaction results. */
+  HEDERA_MIRROR_NODE_URL: z.url(),
   /** Clients of the REST ramp API: `name=key` pairs, comma separated. Keys of at least 32 characters. */
   RAMP_API_KEYS: z
     .string()

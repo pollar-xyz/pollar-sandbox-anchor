@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { RampOrder } from '@prisma/client';
 import { publicUrl } from '../stellar';
-import { SOLANA_NETWORK } from '../solana';
-import { env } from '../env';
 import { RAMP_FIAT_META, type RampFiat } from './fiat';
+import { RAMP_PAIRS, type RampChain } from './pairs';
 
 const BANK_HOLDER = 'POLLAR SANDBOX SA';
 
@@ -50,20 +49,21 @@ export function bankTicket(order: RampOrder): BankTicket {
   };
 }
 
-/** The order as the REST API returns it. */
-export function serializeOrder(order: RampOrder) {
+/**
+ * The order as the REST API returns it. `token` is the asset's identifier on its chain (the USDC mint, the USDT token
+ * id). `usdc` keeps the shape clients of the Solana-only API read, and is null on any other asset.
+ */
+export function serializeOrder(order: RampOrder, token: string | null) {
   const onramp = order.direction === 'onramp';
+  const pair = RAMP_PAIRS[order.chain as RampChain];
+  const amount = order.crypto_amount.toFixed(6);
   return {
     id: order.id,
     direction: order.direction,
     status: order.status,
     fiat: { code: order.fiat_code, amount: order.fiat_amount.toFixed(2) },
-    usdc: {
-      amount: order.usdc_amount.toFixed(6),
-      mint: env().SOLANA_USDC_MINT,
-      chain: 'solana',
-      network: SOLANA_NETWORK,
-    },
+    crypto: { asset: order.asset, amount, token, chain: pair.chain, network: pair.network },
+    usdc: order.asset === 'USDC' ? { amount, mint: token, chain: pair.chain, network: pair.network } : null,
     fee: { amount: order.fee_fiat.toFixed(2), currency: order.fiat_code },
     rate: order.rate.toFixed(7).replace(/\.?0+$/, ''),
     wallet: order.wallet,

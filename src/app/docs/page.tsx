@@ -3,6 +3,7 @@ import { FIAT_CODES } from '@/lib/assets';
 import { SiteHeader } from '@/components/anchor/shell';
 import { magicAmounts } from '@/lib/magic';
 import { RAMP_FIATS } from '@/lib/ramp/fiat';
+import { RAMP_PAIRS } from '@/lib/ramp/pairs';
 import { DEFAULT_SETTINGS } from '@/lib/settings';
 
 export const metadata: Metadata = { title: 'Docs - Pollar Sandbox Anchor' };
@@ -45,6 +46,7 @@ export default function DocsPage() {
             ['usdc', 'Testnet USDC'],
             ['limits', 'Fees and limits'],
             ['solana', 'Solana devnet (REST)'],
+            ['hedera', 'Hedera testnet (REST)'],
           ].map(([id, label]) => (
             <a key={id} href={`#${id}`} className="text-brand underline">
               {label}
@@ -271,6 +273,46 @@ export default function DocsPage() {
             <Code>no_market</Code> refuse the order when it is created. When the sandbox has no USDC to pay an on-ramp, the
             order is refused with <Code>no_liquidity</Code>; off-ramps keep working. Buys are capped at 5 USDC per order and 20
             USDC per wallet a day; sales go up to 100 USDC.
+          </p>
+        </Section>
+
+        <Section id="hedera" title="Hedera testnet (REST API)">
+          <p>
+            The same REST API buys and sells <strong>USDT on Hedera testnet</strong> against{' '}
+            {RAMP_PAIRS.hedera.fiats.map((c, i) => (
+              <span key={c}>
+                {i ? ' and ' : ''}
+                <Code>{c}</Code>
+              </span>
+            ))}
+            . Send <Code>chain: &quot;hedera&quot;</Code> and <Code>asset: &quot;USDT&quot;</Code> in quotes and orders; without
+            them a request means Solana USDC. Tether issues no USDT on Hedera testnet, so this USDT is an HTS token the sandbox
+            issues itself, &quot;Pollar Sandbox USDT&quot; (6 decimals, no value): its token id is in <Code>/info</Code>, under{' '}
+            <Code>assets</Code>. A testnet reset gives it a new id, so read it from there instead of hard-coding it.
+          </p>
+          <ul className="list-disc space-y-1 pl-6">
+            <li>
+              <Code>wallet</Code> is a Hedera account id, <Code>0.0.N</Code> (a checksum suffix is accepted). EVM addresses are
+              refused.
+            </li>
+            <li>
+              An on-ramp needs an account that can receive the token: associated with it, or created with unlimited automatic
+              associations (<Code>max_automatic_token_associations = -1</Code>). Otherwise the order is refused with{' '}
+              <Code>not_associated</Code> and the token id in <Code>details</Code>.
+            </li>
+            <li>
+              Off-ramp: send the exact USDT amount to <Code>deposit.address</Code> (the sandbox&apos;s <Code>0.0.N</Code>) with{' '}
+              <Code>deposit.memo</Code> as the transaction memo.
+            </li>
+            <li>
+              <Code>tx_signature</Code> and <Code>refund_signature</Code> hold Hedera transaction ids (
+              <Code>0.0.X@seconds.nanos</Code>).
+            </li>
+          </ul>
+          <p>
+            Statuses and magic amounts are the same as on Solana. The sandbox mints the USDT it pays, so a buy is never refused
+            for liquidity (<Code>available</Code> is <Code>null</Code>). Buys go up to 10 USD per order and 50 USDT per account
+            a day; sales up to 100 USD.
           </p>
         </Section>
       </main>

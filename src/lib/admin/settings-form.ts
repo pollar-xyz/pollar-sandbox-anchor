@@ -74,6 +74,10 @@ export function parseSettingForm<K extends SettingKey>(key: K, read: (name: stri
     const ramp = value as Settings['solana_ramp'];
     checkFeeRanges({ onramp: ramp.onramp, offramp: ramp.offramp }, 'solana_ramp', errors);
   }
+  if (key === 'hedera_ramp') {
+    const ramp = value as Settings['hedera_ramp'];
+    checkFeeRanges({ onramp: ramp.onramp, offramp: ramp.offramp }, 'hedera_ramp', errors);
+  }
   if (key === 'expire_minutes' && value === 0) errors.expire_minutes = 'Debe ser al menos 1';
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: value as Settings[K] };
 }

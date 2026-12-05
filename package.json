@@ -24,6 +24,7 @@
     "e2e": "tsx scripts/e2e-testnet.mts"
   },
   "dependencies": {
+    "@hiero-ledger/sdk": "2.91.0",
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "@solana/spl-token": "0.4.15",

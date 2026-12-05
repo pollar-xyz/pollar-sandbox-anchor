@@ -1,4 +1,4 @@
-// Fixed-point arithmetic for the Solana ramp: fiat has 2 decimals, USDC 6, rates up to 7. Values are bigints at
+// Fixed-point arithmetic for the REST ramp: fiat has 2 decimals, USDC and USDT 6, rates up to 7. Values are bigints at
 // 12 decimals, so a product or a quotient of any two of them rounds only once, when it is formatted.
 const DIGITS = 12;
 const SCALE = 10n ** BigInt(DIGITS);
@@ -52,11 +52,11 @@ export function ulp(decimals: number): bigint {
   return 10n ** BigInt(DIGITS - decimals);
 }
 
-/** A USDC amount in base units (6 decimals). */
-export function usdcUnits(value: string): bigint {
+/** A USDC or USDT amount in base units (6 decimals). */
+export function assetUnits(value: string): bigint {
   return round(dec(value), 6, 'down') / ulp(6);
 }
 
-export function fromUsdcUnits(units: bigint): string {
+export function fromAssetUnits(units: bigint): string {
   return fmt(units * ulp(6), 6, 'down');
 }

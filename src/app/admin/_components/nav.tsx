@@ -20,6 +20,13 @@ const SECTIONS = [
       { href: '/admin/solana-devnet/configuracion', label: 'Configuración' },
     ],
   },
+  {
+    title: 'Hedera testnet',
+    links: [
+      { href: '/admin/hedera-testnet', label: 'Cuenta y órdenes', exact: true },
+      { href: '/admin/hedera-testnet/configuracion', label: 'Configuración' },
+    ],
+  },
 ];
 
 export function AdminNav() {

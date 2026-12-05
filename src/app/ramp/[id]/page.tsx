@@ -4,25 +4,29 @@ import { AnchorShell, CardHeader } from '@/components/anchor/shell';
 import { magicAmounts } from '@/lib/magic';
 import { isRampFiat } from '@/lib/ramp/fiat';
 import { getOrder, RampError, TERMINAL } from '@/lib/ramp/orders';
+import { RAMP_PAIRS, type RampChain, type RampPair } from '@/lib/ramp/pairs';
 import { bankTicket } from '@/lib/ramp/serialize';
 import { simulateTransferAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Ramp order - Pollar Sandbox', robots: { index: false } };
 
-const STATUS_TEXT: Record<string, string> = {
-  awaiting_transfer: 'Waiting for your bank transfer',
-  received: 'Transfer received, sending USDC',
-  paying: 'Sending USDC on Solana devnet',
-  awaiting_funds: 'Waiting for your USDC',
-  funded: 'USDC received, paying out',
-  completed: 'Completed',
-  error: 'Failed',
-  refunded: 'Refunded',
-  expired: 'Expired',
-};
+function statusText(status: string, pair: RampPair): string {
+  const texts: Record<string, string> = {
+    awaiting_transfer: 'Waiting for your bank transfer',
+    received: `Transfer received, sending ${pair.asset}`,
+    paying: `Sending ${pair.asset} on ${pair.label}`,
+    awaiting_funds: `Waiting for your ${pair.asset}`,
+    funded: `${pair.asset} received, paying out`,
+    completed: 'Completed',
+    error: 'Failed',
+    refunded: 'Refunded',
+    expired: 'Expired',
+  };
+  return texts[status] ?? status;
+}
 
-const explorer = (signature: string) => `https://explorer.solana.com/tx/${signature}?cluster=devnet`;
+const EXPLORER_NAME: Record<RampChain, string> = { solana: 'Solana Explorer', hedera: 'HashScan' };
 
 export default async function RampOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -39,19 +43,21 @@ export default async function RampOrderPage({ params }: { params: Promise<{ id: 
   }
   const onramp = order.direction === 'onramp';
   const open = !(TERMINAL as readonly string[]).includes(order.status);
+  const pair = RAMP_PAIRS[order.chain as RampChain];
   const fiat = `${order.fiat_amount.toFixed(2)} ${order.fiat_code}`;
-  const usdc = `${order.usdc_amount.toFixed(6)} USDC`;
+  const crypto = `${order.crypto_amount.toFixed(6)} ${pair.asset}`;
+  const explorer = pair.explorerTx;
 
   return (
     <AnchorShell>
       {open ? <meta httpEquiv="refresh" content="5" /> : null}
       <CardHeader
-        title={onramp ? 'Buy USDC' : 'Sell USDC'}
-        subtitle={`${STATUS_TEXT[order.status] ?? order.status} · Solana devnet`}
+        title={onramp ? `Buy ${pair.asset}` : `Sell ${pair.asset}`}
+        subtitle={`${statusText(order.status, pair)} · ${pair.label}`}
       />
       <dl className="mt-6 space-y-2 text-sm">
         <Row label={onramp ? 'You pay' : 'You receive'} value={fiat} />
-        <Row label={onramp ? 'You receive' : 'You send'} value={usdc} />
+        <Row label={onramp ? 'You receive' : 'You send'} value={crypto} />
         <Row label="Fee" value={`${order.fee_fiat.toFixed(2)} ${order.fiat_code}`} />
         <Row label="Wallet" value={order.wallet} mono />
         {order.message ? <Row label="Message" value={order.message} /> : null}
@@ -68,12 +74,12 @@ export default async function RampOrderPage({ params }: { params: Promise<{ id: 
               ))}
           </dl>
           <div className="mt-6 rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 px-4 py-5 text-sm text-amber-950">
-            <p>No money moves in the sandbox. Simulate that the transfer arrived and the USDC goes to the wallet.</p>
+            <p>No money moves in the sandbox. Simulate that the transfer arrived and the {pair.asset} goes to the wallet.</p>
             <div className="mt-4">
               <ActionForm
                 action={simulateTransferAction.bind(null, order.id)}
                 submitLabel="Simulate transfer"
-                pendingLabel="Sending USDC..."
+                pendingLabel={`Sending ${pair.asset}...`}
                 buttonClassName="block w-full rounded-full bg-amber-500 px-6 py-3 text-center text-sm font-semibold text-white transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-60"
               />
             </div>
@@ -96,7 +102,7 @@ export default async function RampOrderPage({ params }: { params: Promise<{ id: 
       {!onramp && order.status === 'awaiting_funds' ? (
         <section className="mt-6 text-sm">
           <p>
-            Send exactly {usdc} to <span className="font-mono break-all">{order.deposit_address}</span> with the memo{' '}
+            Send exactly {crypto} to <span className="font-mono break-all">{order.deposit_address}</span> with the memo{' '}
             <span className="font-mono">{order.memo}</span>.
           </p>
         </section>
@@ -105,14 +111,14 @@ export default async function RampOrderPage({ params }: { params: Promise<{ id: 
       {order.tx_signature ? (
         <p className="mt-6 text-sm">
           <a className="text-brand underline" href={explorer(order.tx_signature)} target="_blank" rel="noreferrer">
-            See the USDC transaction on Solana Explorer
+            See the {pair.asset} transaction on {EXPLORER_NAME[pair.chain]}
           </a>
         </p>
       ) : null}
       {order.refund_signature ? (
         <p className="mt-2 text-sm">
           <a className="text-brand underline" href={explorer(order.refund_signature)} target="_blank" rel="noreferrer">
-            See the refund on Solana Explorer
+            See the refund on {EXPLORER_NAME[pair.chain]}
           </a>
         </p>
       ) : null}

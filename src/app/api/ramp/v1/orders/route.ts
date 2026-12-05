@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateClient, rampErrorResponse, readJson } from '@/lib/ramp/http';
+import { ledgerFor } from '@/lib/ramp/ledgers';
 import { createOrder, findOrderByKey } from '@/lib/ramp/orders';
 import { serializeOrder } from '@/lib/ramp/serialize';
 
@@ -12,6 +13,8 @@ export async function POST(request: Request) {
   try {
     const body = await readJson(request);
     const { order, created } = await createOrder(client, {
+      chain: body.chain,
+      asset: body.asset,
       direction: body.direction,
       fiat: body.fiat,
       amount: body.amount,
@@ -20,7 +23,8 @@ export async function POST(request: Request) {
       payee: body.payee,
       idempotency_key: body.idempotency_key,
     });
-    return NextResponse.json(serializeOrder(order), { status: created ? 201 : 200 });
+    const token = await ledgerFor(order.chain).token();
+    return NextResponse.json(serializeOrder(order, token), { status: created ? 201 : 200 });
   } catch (err) {
     return rampErrorResponse(err);
   }
@@ -32,7 +36,8 @@ export async function GET(request: Request) {
   if (client instanceof NextResponse) return client;
   try {
     const key = new URL(request.url).searchParams.get('idempotency_key') ?? '';
-    return NextResponse.json(serializeOrder(await findOrderByKey(client, key)));
+    const order = await findOrderByKey(client, key);
+    return NextResponse.json(serializeOrder(order, await ledgerFor(order.chain).token()));
   } catch (err) {
     return rampErrorResponse(err);
   }

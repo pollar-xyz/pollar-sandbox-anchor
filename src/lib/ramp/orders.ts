@@ -1,25 +1,17 @@
 import { randomBytes } from 'node:crypto';
 import type { Prisma, RampOrder } from '@prisma/client';
-import { PublicKey } from '@solana/web3.js';
 import { db } from '../db';
 import { magicOutcome } from '../magic';
 import { getSettings, type Settings } from '../settings';
-import {
-  balancesOf,
-  blockHeight,
-  confirm,
-  getSolanaAccount,
-  parseWallet,
-  requireSolanaAccount,
-  sendSigned,
-  signatureState,
-  signUsdcTransfer,
-  solanaKeypair,
-  type IncomingUsdc,
-} from '../solana';
-import { dec, fmt, fromUsdcUnits, usdcUnits } from './decimal';
-import { isRampFiat, RAMP_FIAT_META, type RampFiat } from './fiat';
+import { assetUnits, dec, fromAssetUnits } from './decimal';
+import { RampError } from './errors';
+import { RAMP_FIAT_META, type RampFiat } from './fiat';
+import { type IncomingPayment, PaymentRejectedError } from './ledger';
+import { ledgerFor } from './ledgers';
+import { pairOf, rampConfig, type RampChain, type RampPair } from './pairs';
 import { type Denomination, type Direction, QuoteError, quoteRamp, type RampQuote } from './pricing';
+
+export { RampError, type RampErrorCode } from './errors';
 
 // Every status change goes through `move`, conditional on the status it read, so two processes (a click and a job,
 // or two replicas) cannot both apply the same step: the second one finds the order changed and stops.
@@ -33,46 +25,6 @@ export type Actor = 'client' | 'user' | 'system' | 'watcher' | `admin:${string}`
 export const OPEN_ONRAMP = ['awaiting_transfer', 'received', 'paying'] as const;
 export const FAILED = ['error', 'refunded', 'expired'] as const;
 export const TERMINAL = ['completed', ...FAILED] as const;
-
-export type RampErrorCode =
-  | 'invalid_request'
-  | 'not_found'
-  | 'conflict'
-  | 'too_small'
-  | 'too_large'
-  | 'no_market'
-  | 'daily_limit'
-  | 'no_liquidity'
-  | 'not_ready'
-  | 'invalid_state';
-
-const HTTP_STATUS: Record<RampErrorCode, number> = {
-  invalid_request: 400,
-  not_found: 404,
-  conflict: 409,
-  invalid_state: 409,
-  no_liquidity: 409,
-  too_small: 422,
-  too_large: 422,
-  no_market: 422,
-  daily_limit: 422,
-  not_ready: 503,
-};
-
-export class RampError extends Error {
-  constructor(
-    readonly code: RampErrorCode,
-    message: string,
-    readonly details?: Record<string, string>,
-  ) {
-    super(message);
-    this.name = 'RampError';
-  }
-
-  get status(): number {
-    return HTTP_STATUS[this.code];
-  }
-}
 
 type Client = Prisma.TransactionClient;
 
@@ -114,69 +66,82 @@ async function moveNow(
   });
 }
 
+const units = (order: RampOrder) => assetUnits(order.crypto_amount.toFixed(6));
+
 // ─── Liquidity ──────────────────────────────────────────────────────────────
 
 export interface RampLiquidity {
   address: string | null;
-  sol: string;
-  usdc: string;
+  /** SOL or HBAR, for fees. */
+  native: string;
+  /** The pair's asset the account holds. */
+  balance: string;
   reserved: string;
   free: string;
 }
 
-async function reservedUnits(client: Client | ReturnType<typeof db>): Promise<bigint> {
+async function reservedUnits(client: Client | ReturnType<typeof db>, chain: RampChain): Promise<bigint> {
   const agg = await client.rampOrder.aggregate({
-    _sum: { usdc_amount: true },
-    where: { direction: 'onramp', status: { in: [...OPEN_ONRAMP] } },
+    _sum: { crypto_amount: true },
+    where: { chain, direction: 'onramp', status: { in: [...OPEN_ONRAMP] } },
   });
-  return usdcUnits(agg._sum.usdc_amount?.toFixed(6) ?? '0');
+  return assetUnits(agg._sum.crypto_amount?.toFixed(6) ?? '0');
 }
 
-export async function getLiquidity(): Promise<RampLiquidity> {
-  const account = await getSolanaAccount();
-  if (!account) return { address: null, sol: '0', usdc: '0', reserved: '0', free: '0' };
-  const [balances, reserved] = await Promise.all([balancesOf(new PublicKey(account.public_key)), reservedUnits(db())]);
-  const free = balances.usdcUnits > reserved ? balances.usdcUnits - reserved : 0n;
+export async function getLiquidity(chain: RampChain = 'solana'): Promise<RampLiquidity> {
+  const [balances, reserved] = await Promise.all([ledgerFor(chain).balances(), reservedUnits(db(), chain)]);
+  if (!balances) return { address: null, native: '0', balance: '0', reserved: '0', free: '0' };
+  const free = balances.units > reserved ? balances.units - reserved : 0n;
   return {
-    address: account.public_key,
-    sol: balances.sol,
-    usdc: fromUsdcUnits(balances.usdcUnits),
-    reserved: fromUsdcUnits(reserved),
-    free: fromUsdcUnits(free),
+    address: balances.address,
+    native: balances.native,
+    balance: fromAssetUnits(balances.units),
+    reserved: fromAssetUnits(reserved),
+    free: fromAssetUnits(free),
   };
 }
 
 // ─── Quotes and orders ──────────────────────────────────────────────────────
 
 export interface QuoteInput {
+  chain?: unknown;
+  asset?: unknown;
   direction: unknown;
   fiat: unknown;
   amount: unknown;
   denomination: unknown;
 }
 
-function parseQuoteInput(input: QuoteInput): {
+interface ParsedQuote {
+  pair: RampPair;
   direction: Direction;
   fiat: RampFiat;
   amount: string;
   denomination: Denomination;
-} {
+}
+
+function parseQuoteInput(input: QuoteInput): ParsedQuote {
+  const pair = pairOf(input.chain, input.asset);
+  if (!pair) throw new RampError('invalid_request', 'chain and asset must be solana and USDC, or hedera and USDT');
   if (input.direction !== 'onramp' && input.direction !== 'offramp')
     throw new RampError('invalid_request', 'direction must be onramp or offramp');
-  if (!isRampFiat(input.fiat)) throw new RampError('invalid_request', 'fiat must be ARS, PEN, COP, BOB or USD');
+  if (typeof input.fiat !== 'string' || !(pair.fiats as readonly string[]).includes(input.fiat))
+    throw new RampError('invalid_request', `fiat must be ${pair.fiats.join(', ')} on ${pair.label}`);
   if (input.denomination !== 'fiat' && input.denomination !== 'crypto')
     throw new RampError('invalid_request', 'denomination must be fiat or crypto');
   const decimals = input.denomination === 'fiat' ? 2 : 6;
   const amount = typeof input.amount === 'string' ? input.amount.trim() : '';
   if (!new RegExp(`^\\d+(\\.\\d{1,${decimals}})?$`).test(amount) || dec(amount) <= 0n)
     throw new RampError('invalid_request', `amount must be a positive decimal string with up to ${decimals} decimals`);
-  return { direction: input.direction, fiat: input.fiat, amount, denomination: input.denomination };
+  return { pair, direction: input.direction, fiat: input.fiat as RampFiat, amount, denomination: input.denomination };
 }
 
-export function quote(settings: Settings, input: QuoteInput): RampQuote {
+export type PairQuote = RampQuote & { pair: RampPair };
+
+export function quote(settings: Settings, input: QuoteInput): PairQuote {
   const parsed = parseQuoteInput(input);
   try {
-    return quoteRamp(settings, parsed);
+    return { ...quoteRamp(settings, { ...parsed, chain: parsed.pair.chain }), pair: parsed.pair };
   } catch (err) {
     if (err instanceof QuoteError) {
       const { code, min, max } = err.failure;
@@ -186,9 +151,9 @@ export function quote(settings: Settings, input: QuoteInput): RampQuote {
   }
 }
 
-/** The amount whose cents force a magic outcome: what the user pays, fiat on an on-ramp and USDC on an off-ramp. */
-function magicOf(q: RampQuote) {
-  return q.direction === 'onramp' ? magicOutcome(q.fiat, q.fiatAmount) : magicOutcome('USDC', q.usdcAmount);
+/** The amount whose cents force a magic outcome: what the user pays, fiat on an on-ramp and crypto on an off-ramp. */
+function magicOf(q: PairQuote) {
+  return q.direction === 'onramp' ? magicOutcome(q.fiat, q.fiatAmount) : magicOutcome(q.pair.asset, q.cryptoAmount);
 }
 
 export interface Payee {
@@ -227,33 +192,40 @@ function newMemo(): string {
 
 /**
  * Creates an order, or returns the one this client already created under the same idempotency key. An on-ramp is
- * refused when the wallet does not hold the USDC it would pay, counting what open on-ramps already reserve.
+ * refused when its wallet cannot receive the asset, and, on a chain whose liquidity comes from faucets, when the
+ * sandbox does not hold what it would pay, counting what open on-ramps already reserve.
  */
 export async function createOrder(client: string, input: CreateOrderInput): Promise<{ order: RampOrder; created: boolean }> {
   const key = typeof input.idempotency_key === 'string' ? input.idempotency_key.trim() : '';
   if (!key || key.length > 200) throw new RampError('invalid_request', 'idempotency_key is required (up to 200 characters)');
   const parsed = parseQuoteInput(input);
-  const wallet = parseWallet(input.wallet);
-  if (!wallet) throw new RampError('invalid_request', 'wallet must be a Solana wallet address');
+  const { pair } = parsed;
+  const ledger = ledgerFor(pair.chain);
+  const wallet = ledger.parseWallet(input.wallet);
+  if (!wallet) throw new RampError('invalid_request', `wallet must be ${pair.walletHint}`);
 
   const existing = await db().rampOrder.findUnique({ where: { client_idempotency_key: { client, idempotency_key: key } } });
   if (existing) {
     const same =
-      existing.direction === parsed.direction && existing.fiat_code === parsed.fiat && existing.wallet === wallet.toBase58();
+      existing.chain === pair.chain &&
+      existing.direction === parsed.direction &&
+      existing.fiat_code === parsed.fiat &&
+      existing.wallet === wallet;
     if (!same) throw new RampError('conflict', 'idempotency_key was already used for another order');
     return { order: existing, created: false };
   }
 
   const settings = await getSettings();
-  const q = quote(settings, parsed);
+  const q = quote(settings, input);
   const magic = magicOf(q);
   if (magic && (magic.status === 'too_small' || magic.status === 'too_large' || magic.status === 'no_market'))
     throw new RampError(magic.status, magic.message, { min: q.min, max: q.max });
   const payee = parsed.direction === 'offramp' ? parsePayee(parsed.fiat, input.payee) : null;
 
-  const account = await getSolanaAccount();
-  if (!account) throw new RampError('not_ready', 'The sandbox has no Solana wallet yet');
-  const balance = parsed.direction === 'onramp' ? (await balancesOf(new PublicKey(account.public_key))).usdcUnits : 0n;
+  await ledger.assertReady();
+  const depositAddress = parsed.direction === 'offramp' ? await ledger.address() : null;
+  if (parsed.direction === 'onramp') await ledger.assertCanReceive(wallet);
+  const balance = parsed.direction === 'onramp' && ledger.finiteLiquidity ? ((await ledger.balances())?.units ?? 0n) : null;
 
   const expiresAt = new Date(Date.now() + (magic?.status === 'expired' ? 0 : settings.expire_minutes * 60_000));
   try {
@@ -262,29 +234,32 @@ export async function createOrder(client: string, input: CreateOrderInput): Prom
       if (parsed.direction === 'onramp') {
         // Across every fiat, so splitting buys between currencies does not raise the cap.
         const bought = await tx.rampOrder.aggregate({
-          _sum: { usdc_amount: true },
+          _sum: { crypto_amount: true },
           where: {
-            wallet: wallet.toBase58(),
+            wallet,
+            chain: pair.chain,
             direction: 'onramp',
             created_at: { gte: startOfUtcDay() },
             status: { notIn: [...FAILED] },
           },
         });
-        const cap = usdcUnits(settings.solana_ramp.daily_onramp_usdc);
-        const used = usdcUnits(bought._sum.usdc_amount?.toFixed(6) ?? '0');
-        if (used + usdcUnits(q.usdcAmount) > cap) {
-          throw new RampError('daily_limit', `This wallet can buy up to ${fromUsdcUnits(cap)} USDC a day`, {
-            cap: fromUsdcUnits(cap),
-            used: fromUsdcUnits(used),
+        const cap = assetUnits(rampConfig(settings, pair.chain).dailyOnramp);
+        const used = assetUnits(bought._sum.crypto_amount?.toFixed(6) ?? '0');
+        if (used + assetUnits(q.cryptoAmount) > cap) {
+          throw new RampError('daily_limit', `This wallet can buy up to ${fromAssetUnits(cap)} ${pair.asset} a day`, {
+            cap: fromAssetUnits(cap),
+            used: fromAssetUnits(used),
           });
         }
       }
-      if (parsed.direction === 'onramp') {
-        const free = balance - (await reservedUnits(tx));
-        if (free < usdcUnits(q.usdcAmount))
-          throw new RampError('no_liquidity', 'The sandbox is out of devnet USDC for now; try a smaller amount or later', {
-            available: fromUsdcUnits(free > 0n ? free : 0n),
-          });
+      if (balance !== null) {
+        const free = balance - (await reservedUnits(tx, pair.chain));
+        if (free < assetUnits(q.cryptoAmount))
+          throw new RampError(
+            'no_liquidity',
+            `The sandbox is out of ${pair.label} ${pair.asset} for now; try a smaller amount or later`,
+            { available: fromAssetUnits(free > 0n ? free : 0n) },
+          );
       }
       const created = await tx.rampOrder.create({
         data: {
@@ -292,14 +267,16 @@ export async function createOrder(client: string, input: CreateOrderInput): Prom
           idempotency_key: key,
           direction: parsed.direction,
           status: parsed.direction === 'onramp' ? 'awaiting_transfer' : 'awaiting_funds',
+          chain: pair.chain,
+          asset: pair.asset,
           fiat_code: parsed.fiat,
           fiat_amount: q.fiatAmount,
-          usdc_amount: q.usdcAmount,
+          crypto_amount: q.cryptoAmount,
           fee_fiat: q.feeFiat,
           rate: q.rate,
-          wallet: wallet.toBase58(),
+          wallet,
           payee: payee ? (payee as unknown as Prisma.InputJsonValue) : undefined,
-          deposit_address: parsed.direction === 'offramp' ? account.public_key : null,
+          deposit_address: depositAddress,
           memo: parsed.direction === 'offramp' ? newMemo() : null,
           forced_outcome: magic && (magic.status === 'error' || magic.status === 'refunded') ? magic.status : null,
           expires_at: expiresAt,
@@ -342,7 +319,7 @@ const MAGIC_MESSAGES: Record<string, string> = {
   refunded: 'Simulated refund (magic amount).',
 };
 
-/** "Transfer received" (the ticket page, the auto-receive job or the admin), then the USDC goes out. */
+/** "Transfer received" (the ticket page, the auto-receive job or the admin), then the asset goes out. */
 export async function markReceived(id: string, actor: Actor): Promise<RampOrder> {
   const order = await db().$transaction(async (client) => {
     const current = await client.rampOrder.findUnique({ where: { id } });
@@ -359,16 +336,16 @@ export async function markReceived(id: string, actor: Actor): Promise<RampOrder>
 }
 
 /**
- * Pays a received on-ramp. The signature is saved with the move to `paying`, before the transaction is sent, so a
- * crash leaves a signature to look up rather than a payment nobody knows about.
+ * Pays a received on-ramp. The payment id is saved with the move to `paying`, before the payment is sent, so a crash
+ * leaves an id to look up rather than a payment nobody knows about.
  */
 export async function payOnramp(id: string): Promise<RampOrder> {
   const order = await getOrder(id);
   if (order.status !== 'received') return order;
+  const ledger = ledgerFor(order.chain);
   let signed;
   try {
-    const keypair = solanaKeypair(await requireSolanaAccount());
-    signed = await signUsdcTransfer(keypair, new PublicKey(order.wallet), usdcUnits(order.usdc_amount.toFixed(6)));
+    signed = await ledger.signPayment(order.wallet, units(order));
   } catch (err) {
     console.error(`[ramp] could not sign the payment of ${id}`, err);
     return order;
@@ -377,31 +354,36 @@ export async function payOnramp(id: string): Promise<RampOrder> {
     id,
     'received',
     'paying',
-    { pending_signature: signed.signature, pending_valid_until: BigInt(signed.lastValidBlockHeight) },
+    { pending_signature: signed.id, pending_valid_until: signed.validUntil },
     'system',
   );
   try {
-    await sendSigned(signed.raw);
+    await signed.send();
   } catch (err) {
-    const message = `USDC payment rejected: ${err instanceof Error ? err.message.slice(0, 300) : String(err)}`;
-    return moveNow(id, 'paying', 'error', { message, pending_signature: null, pending_valid_until: null }, 'system');
+    if (err instanceof PaymentRejectedError) {
+      const message = `${order.asset} payment rejected: ${err.message.slice(0, 300)}`;
+      return moveNow(id, 'paying', 'error', { message, pending_signature: null, pending_valid_until: null }, 'system');
+    }
+    // It may have reached the chain: `reconcilePayments` settles it by its id.
+    console.error(`[ramp] payment of ${id} sent with an unknown outcome`, err);
+    return paying;
   }
   // A short wait covers the usual case; anything slower is settled by `reconcilePayments`.
   const state = await Promise.race([
-    confirm(signed.signature, signed.lastValidBlockHeight).catch(() => 'unknown' as const),
+    ledger.confirm(signed).catch(() => 'unknown' as const),
     new Promise<'unknown'>((resolve) => setTimeout(() => resolve('unknown'), 15_000)),
   ]);
   return settlePaying(paying, state);
 }
 
 async function settlePaying(order: RampOrder, state: 'confirmed' | 'failed' | 'unknown', error?: string): Promise<RampOrder> {
-  const signature = order.pending_signature!;
+  const id = order.pending_signature!;
   if (state === 'confirmed')
     return moveNow(
       order.id,
       'paying',
       'completed',
-      { tx_signature: signature, pending_signature: null, pending_valid_until: null, completed_at: new Date() },
+      { tx_signature: id, pending_signature: null, pending_valid_until: null, completed_at: new Date() },
       'system',
       'paid on-chain',
     );
@@ -410,22 +392,27 @@ async function settlePaying(order: RampOrder, state: 'confirmed' | 'failed' | 'u
       order.id,
       'paying',
       'error',
-      { message: `USDC payment failed on-chain: ${error ?? signature}`, pending_signature: null, pending_valid_until: null },
+      {
+        message: `${order.asset} payment failed on-chain: ${error ?? id}`,
+        pending_signature: null,
+        pending_valid_until: null,
+      },
       'system',
     );
   return order;
 }
 
-/** Settles payments left in `paying`: confirmed, failed, or expired unsent (back to `received`, paid again). */
-export async function reconcilePayments(): Promise<void> {
-  const paying = await db().rampOrder.findMany({ where: { status: 'paying' }, take: 20 });
+/** Settles this chain's payments left in `paying`: confirmed, failed, or expired unsent (back to `received`, paid again). */
+export async function reconcilePayments(chain: RampChain): Promise<void> {
+  const ledger = ledgerFor(chain);
+  const paying = await db().rampOrder.findMany({ where: { chain, status: 'paying' }, take: 20 });
   for (const order of paying) {
     try {
-      const { state, error } = await signatureState(order.pending_signature!);
+      const { state, error } = await ledger.paymentState(order.pending_signature!);
       if (state !== 'unknown') {
         await settlePaying(order, state, error);
-      } else if (order.pending_valid_until !== null && BigInt(await blockHeight()) > order.pending_valid_until) {
-        // The blockhash expired with the signature nowhere: it can never land, so paying again cannot pay twice.
+      } else if (order.pending_valid_until !== null && (await ledger.expired(order.pending_valid_until))) {
+        // Past its validity with the id nowhere: it can never land, so paying again cannot pay twice.
         const again = await moveNow(
           order.id,
           'paying',
@@ -441,7 +428,7 @@ export async function reconcilePayments(): Promise<void> {
     }
   }
   const received = await db().rampOrder.findMany({
-    where: { status: 'received', updated_at: { lt: new Date(Date.now() - 30_000) } },
+    where: { chain, status: 'received', updated_at: { lt: new Date(Date.now() - 30_000) } },
     take: 20,
   });
   for (const order of received) await payOnramp(order.id).catch((err) => console.error(`[ramp] retry of ${order.id}`, err));
@@ -449,43 +436,42 @@ export async function reconcilePayments(): Promise<void> {
 
 // ─── Off-ramp ───────────────────────────────────────────────────────────────
 
-async function refund(order: RampOrder, to: string, units: bigint, note: string): Promise<void> {
-  const keypair = solanaKeypair(await requireSolanaAccount());
-  const signed = await signUsdcTransfer(keypair, new PublicKey(to), units);
+async function refund(order: RampOrder, to: string, amount: bigint, note: string): Promise<void> {
+  const signed = await ledgerFor(order.chain).signPayment(to, amount);
   const res = await db().rampOrder.updateMany({
     where: { id: order.id, refund_signature: null },
-    data: { refund_signature: signed.signature },
+    data: { refund_signature: signed.id },
   });
   if (res.count !== 1) return;
   await db().rampOrderEvent.create({
     data: { order_id: order.id, from_status: order.status, to_status: order.status, actor: 'system', note },
   });
-  await sendSigned(signed.raw);
+  await signed.send();
 }
 
-/** A USDC payment into the wallet, from the watcher. Matched to an off-ramp by its memo; others are ignored. */
-export async function handleIncoming(payment: IncomingUsdc): Promise<RampOrder | null> {
-  const seen = await db().rampOrder.findUnique({ where: { tx_signature: payment.signature } });
+/** A payment into the sandbox's account, from a watcher. Matched to an off-ramp by its memo; others are ignored. */
+export async function handleIncoming(payment: IncomingPayment): Promise<RampOrder | null> {
+  const seen = await db().rampOrder.findUnique({ where: { tx_signature: payment.id } });
   if (seen) return seen;
   const memo = payment.memo?.trim();
   if (!memo) return null;
   const order = await db().rampOrder.findUnique({ where: { memo } });
-  if (!order || order.direction !== 'offramp') return null;
+  if (!order || order.direction !== 'offramp' || order.chain !== payment.chain) return null;
 
   if (order.status !== 'awaiting_funds') {
-    // Paid after the order ended: the USDC goes back to whoever sent it.
+    // Paid after the order ended: the asset goes back to whoever sent it.
     if (payment.from && !order.refund_signature)
-      await refund(order, payment.from, payment.units, `late payment ${payment.signature} refunded`);
+      await refund(order, payment.from, payment.units, `late payment ${payment.id} refunded`);
     return order;
   }
 
-  const received = fromUsdcUnits(payment.units);
-  const data = { tx_signature: payment.signature, expires_at: null };
-  if (payment.units < usdcUnits(order.usdc_amount.toFixed(6))) {
-    const message = `Received ${received} USDC, expected ${order.usdc_amount.toFixed(6)} USDC.`;
+  const received = fromAssetUnits(payment.units);
+  const data = { tx_signature: payment.id, expires_at: null };
+  if (payment.units < units(order)) {
+    const message = `Received ${received} ${order.asset}, expected ${order.crypto_amount.toFixed(6)} ${order.asset}.`;
     return moveNow(order.id, 'awaiting_funds', 'error', { ...data, message }, 'watcher');
   }
-  const funded = await moveNow(order.id, 'awaiting_funds', 'funded', data, 'watcher', 'USDC received');
+  const funded = await moveNow(order.id, 'awaiting_funds', 'funded', data, 'watcher', `${order.asset} received`);
   if (funded.forced_outcome === 'refunded' && payment.from) {
     await refund(funded, payment.from, payment.units, 'magic amount refund');
     return moveNow(funded.id, 'funded', 'refunded', { message: MAGIC_MESSAGES.refunded, forced_outcome: null }, 'system');
@@ -497,7 +483,7 @@ export async function handleIncoming(payment: IncomingUsdc): Promise<RampOrder |
 
 // ─── Jobs and admin ─────────────────────────────────────────────────────────
 
-/** Expires orders still waiting on the user past `expires_at`. */
+/** Expires orders still waiting on the user past `expires_at`, on every chain. */
 export async function expireOrders(): Promise<number> {
   const stale = await db().rampOrder.findMany({
     where: { status: { in: ['awaiting_transfer', 'awaiting_funds'] }, expires_at: { lt: new Date() } },
@@ -516,9 +502,9 @@ export async function expireOrders(): Promise<number> {
 }
 
 /** On-ramps whose ticket has waited longer than `seconds`, for the auto-receive setting. */
-export async function onrampsAwaitingTransfer(seconds: number): Promise<string[]> {
+export async function onrampsAwaitingTransfer(chain: RampChain, seconds: number): Promise<string[]> {
   const rows = await db().rampOrder.findMany({
-    where: { status: 'awaiting_transfer', created_at: { lt: new Date(Date.now() - seconds * 1000) } },
+    where: { chain, status: 'awaiting_transfer', created_at: { lt: new Date(Date.now() - seconds * 1000) } },
     select: { id: true },
     take: 20,
   });

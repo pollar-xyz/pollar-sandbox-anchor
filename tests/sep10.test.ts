@@ -31,6 +31,7 @@ vi.stubEnv('WATCHER_ENABLED', 'false');
 vi.stubEnv('STELLAR_RPC_URL', 'https://soroban-testnet.stellar.org');
 vi.stubEnv('SOLANA_RPC_URL', 'https://api.devnet.solana.com');
 vi.stubEnv('SOLANA_USDC_MINT', '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU');
+vi.stubEnv('HEDERA_MIRROR_NODE_URL', 'https://testnet.mirrornode.hedera.com');
 vi.stubEnv('RAMP_API_KEYS', `pollar=${'k'.repeat(40)}`);
 vi.stubEnv('CIRCLE_API_KEY', '');
 

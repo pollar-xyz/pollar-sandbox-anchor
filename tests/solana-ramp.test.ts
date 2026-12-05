@@ -22,12 +22,16 @@ describe('decimal', () => {
 describe('quoteRamp', () => {
   it('on-ramp in fiat converts what is left after the fee', () => {
     // 5 USD: fee 0.10 + 1% = 0.15, 4.85 at 1 USD per USDC.
-    expect(quote('onramp', 'USD', '5', 'fiat')).toMatchObject({ fiatAmount: '5.00', usdcAmount: '4.850000', feeFiat: '0.15' });
+    expect(quote('onramp', 'USD', '5', 'fiat')).toMatchObject({
+      fiatAmount: '5.00',
+      cryptoAmount: '4.850000',
+      feeFiat: '0.15',
+    });
   });
 
   it('on-ramp in crypto keeps the USDC and charges enough fiat for it', () => {
     const q = quote('onramp', 'USD', '4', 'crypto');
-    expect(q.usdcAmount).toBe('4.000000');
+    expect(q.cryptoAmount).toBe('4.000000');
     expect(dec(q.fiatAmount) - dec(q.feeFiat)).toBeGreaterThanOrEqual(dec('4'));
     expect(q).toMatchObject({ fiatAmount: '4.15', feeFiat: '0.14' });
   });
@@ -36,7 +40,7 @@ describe('quoteRamp', () => {
     // 5 USDC = 5 USD: fee 0.10 + 2% = 0.20.
     expect(quote('offramp', 'USD', '5', 'crypto')).toMatchObject({
       fiatAmount: '4.80',
-      usdcAmount: '5.000000',
+      cryptoAmount: '5.000000',
       feeFiat: '0.20',
     });
   });
@@ -44,19 +48,19 @@ describe('quoteRamp', () => {
   it('off-ramp in fiat asks for enough USDC to pay that fiat', () => {
     const q = quote('offramp', 'USD', '4.80', 'fiat');
     expect(q.fiatAmount).toBe('4.80');
-    expect(q.usdcAmount).toBe('5.000000');
+    expect(q.cryptoAmount).toBe('5.000000');
   });
 
   it('prices ARS at its rate', () => {
     // 2900 ARS: fee 145 + 29 = 174, 2726 / 1450 = 1.88 USDC.
-    expect(quote('onramp', 'ARS', '2900', 'fiat')).toMatchObject({ usdcAmount: '1.880000', feeFiat: '174.00' });
+    expect(quote('onramp', 'ARS', '2900', 'fiat')).toMatchObject({ cryptoAmount: '1.880000', feeFiat: '174.00' });
   });
 
   it('refuses amounts outside the limits', () => {
     expect(() => quote('onramp', 'USD', '0.5', 'fiat')).toThrow(QuoteError);
     // Buys stop at 5; sales go up to 100.
     expect(() => quote('onramp', 'USD', '6', 'fiat')).toThrow(QuoteError);
-    expect(quote('offramp', 'USD', '100', 'crypto').usdcAmount).toBe('100.000000');
+    expect(quote('offramp', 'USD', '100', 'crypto').cryptoAmount).toBe('100.000000');
     try {
       quote('onramp', 'USD', '6', 'fiat');
     } catch (err) {
@@ -129,7 +133,7 @@ describe('BOB on the Solana ramp', () => {
       quoteRamp(DEFAULT_SETTINGS, { direction: 'onramp', fiat: 'BOB', amount: '34.8', denomination: 'fiat' }),
     ).toMatchObject({
       feeFiat: '1.05',
-      usdcAmount: '4.849137',
+      cryptoAmount: '4.849137',
     });
     expect(() => quoteRamp(DEFAULT_SETTINGS, { direction: 'onramp', fiat: 'BOB', amount: '40', denomination: 'fiat' })).toThrow(
       QuoteError,

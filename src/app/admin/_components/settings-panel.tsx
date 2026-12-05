@@ -46,6 +46,15 @@ const META: Record<SettingKey, { title: string; description: string }> = {
     description:
       'Máximo por transferencia; USDC que siempre queda en Stellar para el DEX; y reposición automática: mueve auto_amount cuando el USDC libre de Solana baja de auto_below (auto_amount 0 la apaga).',
   },
+  hedera_ramp: {
+    title: 'Rampa en Hedera testnet',
+    description:
+      'API REST /api/ramp/v1 con chain hedera. Tasas en fiat por USDT; mínimos, máximos y comisión fija en fiat, comisión % sobre el monto en fiat. Tope diario: USDT que una cuenta puede comprar por día UTC (las ventas no cuentan). Lote de mint: lo que se mintea cuando la treasury se queda corta.',
+  },
+  hedera_hbar_alert_threshold: {
+    title: 'Umbral de HBAR en Hedera',
+    description: 'HBAR de la cuenta por debajo del cual la página de Hedera avisa. Con menos de 1 HBAR los on-ramps esperan.',
+  },
   solana_usdc_alert_threshold: {
     title: 'Umbral de USDC en Solana',
     description:

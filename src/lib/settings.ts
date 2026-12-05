@@ -52,10 +52,27 @@ const schemas = {
     auto_amount: z.string(),
     auto_below: z.string(),
   }),
+  /**
+   * REST ramp on Hedera testnet, against the sandbox's own USDT: same shape as `solana_ramp` for BOB and USD. A buy
+   * that finds the treasury short mints `mint_batch` USDT (or what the order needs, if more).
+   */
+  hedera_ramp: z.object({
+    rates: hederaFiats(z.string()),
+    onramp: hederaFiats(limits),
+    offramp: hederaFiats(limits),
+    daily_onramp_usdt: z.string(),
+    mint_batch: z.string(),
+  }),
+  /** HBAR on the Hedera account below which the admin warns. Every payment and mint is paid in HBAR. */
+  hedera_hbar_alert_threshold: z.string(),
 };
 
 function rampFiats<T extends z.ZodType>(item: T) {
   return z.object({ ARS: item, PEN: item, COP: item, BOB: item, USD: item });
+}
+
+function hederaFiats<T extends z.ZodType>(item: T) {
+  return z.object({ BOB: item, USD: item });
 }
 
 export type Settings = { [K in keyof typeof schemas]: z.infer<(typeof schemas)[K]> };
@@ -109,6 +126,21 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   solana_usdc_alert_threshold: '40',
   solana_bridge: { max_per_transfer: '500', stellar_keep: '200', auto_amount: '0', auto_below: '100' },
+  hedera_ramp: {
+    rates: { BOB: '6.96', USD: '1' },
+    // The sandbox mints what it pays, so a buy goes up to 10 USD instead of Solana's faucet-bound 5.
+    onramp: {
+      BOB: { min: '6.96', max: '69.6', fee_fixed: '0.7', fee_percent: '1' },
+      USD: { min: '1', max: '10', fee_fixed: '0.1', fee_percent: '1' },
+    },
+    offramp: {
+      BOB: { min: '6.96', max: '696', fee_fixed: '0.7', fee_percent: '2' },
+      USD: { min: '1', max: '100', fee_fixed: '0.1', fee_percent: '2' },
+    },
+    daily_onramp_usdt: '50',
+    mint_batch: '1000',
+  },
+  hedera_hbar_alert_threshold: '20',
 };
 
 export async function getSettings(): Promise<Settings> {

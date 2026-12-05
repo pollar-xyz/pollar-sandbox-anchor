@@ -6,14 +6,10 @@ import { getLiquidity } from '@/lib/ramp/orders';
 import { getSettings } from '@/lib/settings';
 import { circleFaucetEnabled, DRIP_COOLDOWN_MS, PUBLIC_FAUCET_URL, SOL_FAUCET_URL } from '@/lib/solana/faucet';
 import { ActionForm } from '@/app/admin/_components/action-form';
+import { RampOrdersTable } from '@/app/admin/_components/ramp-orders';
 import { BridgeCard } from './bridge-card';
-import { Badge, Card, ErrorBox, Field, formatDate, inputClass, PageHeader, statusTone } from '@/app/admin/_components/ui';
-import {
-  createSolanaWalletAction,
-  failRampOrderAction,
-  markRampReceivedAction,
-  requestDripAction,
-} from '@/app/admin/(panel)/actions';
+import { Card, ErrorBox, formatDate, PageHeader } from '@/app/admin/_components/ui';
+import { createSolanaWalletAction, requestDripAction } from '@/app/admin/(panel)/actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +21,7 @@ export default async function SolanaPage() {
     safeRead(getLiquidity),
     safeRead(getSettings),
     safeRead(() => db().faucetDrip.findMany({ orderBy: { created_at: 'desc' }, take: 5 })),
-    safeRead(() => db().rampOrder.findMany({ orderBy: { created_at: 'desc' }, take: 50 })),
+    safeRead(() => db().rampOrder.findMany({ where: { chain: 'solana' }, orderBy: { created_at: 'desc' }, take: 50 })),
   ]);
   const low =
     liquidity.ok && settings.ok && liquidity.data.address
@@ -67,11 +63,11 @@ export default async function SolanaPage() {
             <ul className="mt-3 space-y-0.5 text-sm">
               <li className="flex justify-between">
                 <span>SOL</span>
-                <span className="font-mono">{liquidity.data.sol}</span>
+                <span className="font-mono">{liquidity.data.native}</span>
               </li>
               <li className="flex justify-between">
                 <span>USDC</span>
-                <span className="font-mono">{liquidity.data.usdc}</span>
+                <span className="font-mono">{liquidity.data.balance}</span>
               </li>
               <li className="flex justify-between">
                 <span>Reservado (on-ramps abiertos)</span>
@@ -135,79 +131,7 @@ export default async function SolanaPage() {
 
       {liquidity.ok && liquidity.data.address && <BridgeCard />}
 
-      <h2 className="mt-8 mb-3 text-lg font-semibold">Órdenes</h2>
-      {!orders.ok ? (
-        <ErrorBox error={orders.error} />
-      ) : orders.data.length === 0 ? (
-        <p className="text-muted text-sm">Todavía no hay órdenes.</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-muted text-xs">
-              <tr>
-                <th className="py-2 pr-3">Creada</th>
-                <th className="py-2 pr-3">Tipo</th>
-                <th className="py-2 pr-3">Estado</th>
-                <th className="py-2 pr-3">Fiat</th>
-                <th className="py-2 pr-3">USDC</th>
-                <th className="py-2 pr-3">Wallet</th>
-                <th className="py-2 pr-3">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.data.map((o) => (
-                <tr key={o.id} className="border-t border-gray-200 align-top">
-                  <td className="py-2 pr-3 text-xs whitespace-nowrap">{formatDate(o.created_at)}</td>
-                  <td className="py-2 pr-3">{o.direction}</td>
-                  <td className="py-2 pr-3">
-                    <Badge tone={statusTone(o.status)}>{o.status}</Badge>
-                    {o.message && <p className="text-muted mt-1 max-w-xs text-xs">{o.message}</p>}
-                  </td>
-                  <td className="py-2 pr-3 font-mono text-xs">
-                    {o.fiat_amount.toFixed(2)} {o.fiat_code}
-                  </td>
-                  <td className="py-2 pr-3 font-mono text-xs">
-                    {o.usdc_amount.toFixed(6)}
-                    {o.tx_signature && (
-                      <a
-                        className="text-brand ml-1 underline"
-                        href={explorer(`tx/${o.tx_signature}`)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        tx
-                      </a>
-                    )}
-                  </td>
-                  <td className="py-2 pr-3 font-mono text-xs">{`${o.wallet.slice(0, 4)}...${o.wallet.slice(-4)}`}</td>
-                  <td className="py-2 pr-3">
-                    <div className="flex flex-col gap-2">
-                      {o.status === 'awaiting_transfer' && (
-                        <ActionForm action={markRampReceivedAction} submitLabel="Transferencia recibida" variant="secondary">
-                          <input type="hidden" name="id" value={o.id} />
-                        </ActionForm>
-                      )}
-                      {['awaiting_transfer', 'awaiting_funds', 'received'].includes(o.status) && (
-                        <ActionForm
-                          action={failRampOrderAction}
-                          submitLabel="Marcar error"
-                          variant="danger"
-                          confirmMessage="La orden termina en error y no se mueve nada. ¿Continuar?"
-                        >
-                          <input type="hidden" name="id" value={o.id} />
-                          <Field label="Nota">
-                            <input name="note" required maxLength={200} className={inputClass} />
-                          </Field>
-                        </ActionForm>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <RampOrdersTable chain="solana" orders={orders} />
     </>
   );
 }
