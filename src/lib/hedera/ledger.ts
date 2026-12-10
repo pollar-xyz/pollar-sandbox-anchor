@@ -8,6 +8,7 @@ import {
   getHederaAccount,
   isExpired,
   isReady,
+  MIN_HBAR,
   mintUsdt,
   parseAccountId,
   type ReadyAccount,
@@ -15,9 +16,6 @@ import {
   signUsdtTransfer,
   transactionState,
 } from '.';
-
-/** Below this the account cannot be trusted to pay a transfer and a mint, so on-ramps wait. */
-const MIN_HBAR = 1;
 
 async function readyAccount(): Promise<ReadyAccount> {
   const account = await getHederaAccount();

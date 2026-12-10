@@ -25,6 +25,12 @@ export const TOKEN_SYMBOL = 'USDT';
 // Says it in the token itself, where wallets and HashScan show it: this is not Tether's USDT.
 const TOKEN_MEMO = 'Pollar Sandbox test token, not Tether USDT. No value. sandbox-anchor.pollar.xyz';
 export const HBAR_FAUCET_URL = 'https://portal.hedera.com/faucet';
+/**
+ * HBAR under which on-ramps wait (not_ready). Fees are priced in USD: the first payment to an account with unlimited
+ * automatic associations also pays its association, about 0.05 USD, which is near 1 HBAR at 5 cents. 5 HBAR covers
+ * a few of those and a mint.
+ */
+export const MIN_HBAR = 5;
 
 const VALID_SECONDS = 120;
 /** The mirror node trails consensus by a few seconds: a transaction counts as lost only this long after it expired. */

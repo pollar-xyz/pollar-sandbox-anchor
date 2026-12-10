@@ -1,7 +1,7 @@
 import { safeRead } from '@/lib/admin/action-result';
 import { requireAdmin } from '@/lib/admin/session';
 import { db } from '@/lib/db';
-import { balancesOf, getHederaAccount, HBAR_FAUCET_URL, TOKEN_NAME } from '@/lib/hedera';
+import { balancesOf, getHederaAccount, HBAR_FAUCET_URL, MIN_HBAR, TOKEN_NAME } from '@/lib/hedera';
 import { fromAssetUnits } from '@/lib/ramp/decimal';
 import { RAMP_PAIRS } from '@/lib/ramp/pairs';
 import { getSettings } from '@/lib/settings';
@@ -85,8 +85,8 @@ export default async function HederaPage() {
             )}
             {lowHbar && (
               <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                Por debajo del umbral de {settings.ok ? settings.data.hedera_hbar_alert_threshold : '-'} HBAR. Con menos de 1
-                HBAR los on-ramps responden not_ready.
+                Por debajo del umbral de {settings.ok ? settings.data.hedera_hbar_alert_threshold : '-'} HBAR. Con menos de{' '}
+                {MIN_HBAR} HBAR los on-ramps responden not_ready.
               </p>
             )}
             {!account.account_id && (

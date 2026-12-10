@@ -1,6 +1,7 @@
 import { safeRead } from '@/lib/admin/action-result';
 import { settingFields } from '@/lib/admin/settings-form';
 import { db } from '@/lib/db';
+import { MIN_HBAR } from '@/lib/hedera';
 import { getSettings, type SettingKey } from '@/lib/settings';
 import { saveSettingAction } from '@/app/admin/(panel)/actions';
 import { SettingForm } from './setting-form';
@@ -53,7 +54,7 @@ const META: Record<SettingKey, { title: string; description: string }> = {
   },
   hedera_hbar_alert_threshold: {
     title: 'Umbral de HBAR en Hedera',
-    description: 'HBAR de la cuenta por debajo del cual la página de Hedera avisa. Con menos de 1 HBAR los on-ramps esperan.',
+    description: `HBAR de la cuenta por debajo del cual la página de Hedera avisa. Con menos de ${MIN_HBAR} HBAR los on-ramps responden not_ready.`,
   },
   solana_usdc_alert_threshold: {
     title: 'Umbral de USDC en Solana',
